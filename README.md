@@ -1,7 +1,6 @@
 # mms-ai-stack
 
 My personal system for working with AI. Hermes Agent is the harness. This repo adds:
-Marek's personal AI stack. Hermes Agent is the harness. This repo adds:
 
 - **Second-brain search** shared by every AI (`aistack search`, `aistack context`)
 - **Privacy rules**: private notes stay on the local model, secrets go nowhere (`aistack privacy`)

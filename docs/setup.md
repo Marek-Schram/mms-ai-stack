@@ -4,9 +4,9 @@ Do the Mac mini first. Each step ends with a check.
 
 ## 1. Get the repo and your brain (every machine)
 ```bash
-git clone https://github.com/Marek-Schram/ai-stack.git ~/ai-stack
+git clone https://github.com/Marek-Schram/mms-ai-stack.git ~/mms-ai-stack
 git clone https://github.com/Marek-Schram/second-brain.git ~/second-brain   # skip if you have it
-cd ~/ai-stack && scripts/install.sh
+cd ~/mms-ai-stack && scripts/install.sh
 ```
 Check: `aistack doctor` prints `status: OK`.
 
