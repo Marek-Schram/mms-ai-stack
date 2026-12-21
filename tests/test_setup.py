@@ -103,6 +103,30 @@ class HermesTests(TempDataTest):
         self.assertIn("key_env: AISTACK_PROXY_KEY", block)
 
 
+class LaneRunTests(unittest.TestCase):
+    def test_timeout_kills_child_processes(self):
+        import subprocess
+        import time
+
+        from aistack import lanes
+        marker = f"aistack-orphan-test-{os.getpid()}"
+        ok, msg = lanes.run_cli(["bash", "-c", f"(exec -a {marker} sleep 30) & sleep 30"], timeout=1)
+        self.assertFalse(ok)
+        self.assertIn("timed out", msg)
+        time.sleep(0.3)
+        left = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(left, "", "a child process survived the timeout")
+
+    def test_missing_program_is_reported_not_crashed(self):
+        from aistack import lanes
+        with self.assertRaises(lanes.LaneMissing):
+            lanes.run_cli(["no-such-aistack-program-xyz", "hi"])
+
+    def test_cli_lane_returns_output(self):
+        from aistack import lanes
+        self.assertEqual(lanes.run_cli(["echo", "ok"]), (True, "ok"))
+
+
 class CliTests(TempDataTest):
     def run_cli(self, *args):
         buf = io.StringIO()
@@ -120,6 +144,17 @@ class CliTests(TempDataTest):
         self.assertEqual(code, 0)
         self.assertIn("notes/pensions.md", out)
 
+    def test_search_hides_private_snippets_by_default(self):
+        _, out = self.run_cli("search", "pause card", "-n", "10")
+        self.assertNotIn("Pricing ideas", out)  # text of the private note
+        self.assertIn("projects/secret-plan.md", out)
+        _, out = self.run_cli("search", "pause card", "-n", "10", "--show-private")
+        self.assertIn("Pricing", out)
+
+    def test_run_with_private_context_stays_local(self):
+        code, out = self.run_cli("route", "pause card pricing", "--context")
+        self.assertIn('"lane": "local-qwen"', out)
+
     def test_run_is_dry_by_default(self):
         code, out = self.run_cli("run", "fix this bug")
         self.assertEqual(code, 0)
@@ -128,6 +163,17 @@ class CliTests(TempDataTest):
     def test_privacy_cli_blocks_secret(self):
         code, _ = self.run_cli("privacy", "--text", "sk-ant-" + "z" * 30)
         self.assertEqual(code, 2)
+
+    def test_run_on_missing_lane_logs_nothing(self):
+        os.environ["PATH"], old = "/nonexistent", os.environ["PATH"]
+        try:
+            code, out = self.run_cli("run", "fix this bug", "--lane", "codex", "--yes")
+        finally:
+            os.environ["PATH"] = old
+        self.assertEqual(code, 3)
+        self.assertIn("Nothing was logged", out)
+        from aistack.usage import Ledger
+        self.assertEqual(Ledger().used("codex", 5), 0)
 
     def test_index_is_current(self):
         self.assertTrue(index_gen.write(check=True), "run `python -m aistack index`")

@@ -37,7 +37,7 @@ brew install llama.cpp
 export AISTACK_LLAMA_KEY=$(openssl rand -hex 24)   # save it in ~/.hermes/.env too
 llama-server -hf <your Qwen3.5 9B GGUF repo> -c 65536 --host 0.0.0.0 --port 8080 --api-key "$AISTACK_LLAMA_KEY"
 ```
-Hermes needs at least 64K context (`-c 65536`). Only bind 0.0.0.0 when Tailscale is your only remote network. Use the Tailscale IP to be stricter.
+Hermes needs at least 64K context (`-c 65536`). Keep `--api-key` set: newer llama.cpp refuses non-local `--host` with tools when it is missing (Gemini's note, not checked). Bind to the Mac mini's Tailscale IP (`tailscale ip -4`) to keep it off your home network. Set the Mac mini to never sleep, or private jobs wait.
 
 ## 5. CLIProxyAPI (Mac mini now, server later)
 ```bash
@@ -49,7 +49,14 @@ cliproxyapi --help   # find the flag that loads a config file, then start it wit
 Do not run any CLIProxyAPI login command for Claude, Gemini or Antigravity. See `docs/terms.md`.
 Check: `aistack proxy check` prints `no plan logins found`.
 
-## 6. Smoke test (every machine)
+## 6. Report plan meters (once a day, or when a lane looks full)
+```bash
+aistack usage report codex --percent 40 --hours-left 3        # from `codex` /status
+aistack usage report claude-code --percent 20 --hours-left 4  # from `claude` /usage
+aistack usage report gemini-agy --percent 50 --hours-left 40  # from gemini.google.com/usage
+```
+
+## 7. Smoke test (every machine)
 ```bash
 scripts/smoke.sh
 ```

@@ -24,7 +24,7 @@ COMMANDS = [
     ("privacy", "check text or a file: cloud-ok, local-only or blocked"),
     ("route", "pick the best lane for a job (no run)"),
     ("run", "route and run a job; dry run unless --yes"),
-    ("usage", "show jobs per lane against caps; log or calibrate a cap"),
+    ("usage", "show jobs per lane against caps; log a job, report a plan's own meter, or calibrate a cap"),
     ("trim", "cut wasted tokens from a prompt and show the saving"),
     ("doctor", "health check for this machine"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
@@ -44,6 +44,12 @@ def cmd_search(a):
     idx = BrainIndex()
     idx.refresh()
     hits = idx.search(a.query, limit=a.limit, folder=a.folder)
+    if not a.show_private:
+        # The caller is often a cloud model (Hermes on ChatGPT). Show only that a
+        # private note matched, not what it says.
+        for h in hits:
+            if h.privacy != "cloud-ok":
+                h.snippet = "(private: ask the local model, see skill brain-search)"
     if a.json:
         _print([h.__dict__ for h in hits], True)
     else:
@@ -90,6 +96,12 @@ def _decide(a, ledger):
     rules = Rules()
     sources = [(p, None) for p in (a.source or [])]
     verdict = rules.check(a.job, sources)
+    if getattr(a, "context", False):
+        idx = BrainIndex()
+        idx.refresh()
+        pack = build_context(idx, a.job)
+        a.job = f"Notes:\n{trim.trim(pack.text)}\nTask: {a.job}"
+        verdict = verdict.merge(pack.privacy)
     up = None
     if a.check_up:
         up = {n: lanes.is_up(n, s)[0] for n, s in lanes_cfg["lanes"].items() if s.get("enabled", True)}
@@ -118,7 +130,11 @@ def cmd_run(a):
     if not a.yes:
         print("dry run: add --yes to run it")
         return 0
-    ok, out = lanes.run(spec, a.job)
+    try:
+        ok, out = lanes.run(spec, a.job)
+    except lanes.LaneMissing as exc:
+        print(f"not run: {exc}. Nothing was logged.")
+        return 3
     ledger.log(d.lane, 1.0, ok=ok, note=d.job_type)
     print(out)
     return 0 if ok else 1
@@ -131,6 +147,13 @@ def cmd_usage(a):
         ledger.log(a.lane, a.units, note="manual")
         print(f"logged {a.units} on {a.lane}")
         return 0
+    if a.action == "report":
+        if a.percent is None or a.hours_left is None:
+            print("usage report needs --percent and --hours-left (from the plan's own usage page)")
+            return 2
+        ledger.report(a.lane, a.percent, a.hours_left)
+        print(f"{a.lane}: {a.percent:g}% used, counts for {a.hours_left:g} h")
+        return 0
     if a.action == "calibrate":
         cap = ledger.calibrate(a.lane, float(cfg[a.lane].get("window_hours", 5)))
         print(f"{a.lane}: measured cap = {cap:g} jobs per {cfg[a.lane].get('window_hours')} h")
@@ -140,6 +163,7 @@ def cmd_usage(a):
         st = ledger.status(name, spec)
         rows.append({"lane": name, "plan": spec.get("plan"), "used": st.used,
                      "cap": st.cap, "share": None if st.share is None else round(st.share, 2),
+                     "reported": st.reported,
                      "cap_source": st.cap_source, "window_hours": st.window_hours,
                      "enabled": spec.get("enabled", True)})
     if a.json:
@@ -147,8 +171,9 @@ def cmd_usage(a):
     else:
         for r in rows:
             cap = "unknown" if r["cap"] is None else f"{r['cap']:g}"
+            rep = "" if r["reported"] is None else f"  plan meter {r['reported']:.0%}"
             print(f"{r['lane']:12} {r['used']:>5g}/{cap:<7} per {r['window_hours']:g}h  ({r['cap_source']})"
-                  f"{'' if r['enabled'] else '  [off]'}")
+                  f"{rep}{'' if r['enabled'] else '  [off]'}")
     return 0
 
 
@@ -223,6 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("query")
     s.add_argument("-n", "--limit", type=int, default=5)
     s.add_argument("--folder")
+    s.add_argument("--show-private", action="store_true", help="show snippets of private notes (local use only)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_search)
 
@@ -248,12 +274,17 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--source", action="append", help="brain path the job uses (repeatable)")
         s.add_argument("--check-up", action="store_true", help="skip lanes that are not reachable")
         s.add_argument("--lane", help="force this lane (safety rules still apply)")
+        if name in ("run", "route"):
+            s.add_argument("--context", action="store_true",
+                           help="add second-brain notes to the job; private notes keep it on the local lane")
         if name == "run":
             s.add_argument("--yes", action="store_true", help="really run it")
         s.set_defaults(fn=fn)
 
     s = sub.add_parser("usage", help=helps["usage"])
-    s.add_argument("action", nargs="?", default="show", choices=["show", "log", "calibrate"])
+    s.add_argument("action", nargs="?", default="show", choices=["show", "log", "report", "calibrate"])
+    s.add_argument("--percent", type=float, help="report: percent used, as the plan shows it")
+    s.add_argument("--hours-left", type=float, help="report: hours until that meter resets")
     s.add_argument("lane", nargs="?")
     s.add_argument("--units", type=float, default=1.0)
     s.add_argument("--json", action="store_true")
@@ -290,8 +321,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.cmd == "usage" and args.action in ("log", "calibrate") and not args.lane:
-        print("usage log/calibrate needs a lane name")
+    if args.cmd == "usage" and args.action in ("log", "report", "calibrate") and not args.lane:
+        print("usage log/report/calibrate needs a lane name")
         return 2
     return args.fn(args)
 

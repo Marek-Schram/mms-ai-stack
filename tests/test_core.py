@@ -140,6 +140,26 @@ class UsageTests(TempDataTest):
         with self.assertRaises(ValueError):
             Ledger(self.tmp / "u.db").calibrate("codex", 5)
 
+    def test_plan_meter_report_counts_until_reset(self):
+        clock = Clock()
+        led = Ledger(self.tmp / "u.db", now=clock)
+        led.report("gemini-agy", 96, hours_left=2)
+        self.assertAlmostEqual(led.status("gemini-agy", {"window_hours": 5}).share, 0.96)
+        clock.t += 3 * 3600
+        self.assertIsNone(led.status("gemini-agy", {"window_hours": 5}).share)
+
+    def test_higher_of_meter_and_ledger_wins(self):
+        led = Ledger(self.tmp / "u.db", now=Clock())
+        spec = {"window_hours": 5, "cap_low": 10}
+        for _ in range(5):
+            led.log("codex")
+        led.report("codex", 20, hours_left=4)
+        self.assertAlmostEqual(led.status("codex", spec).share, 0.5)
+
+    def test_report_rejects_bad_percent(self):
+        with self.assertRaises(ValueError):
+            Ledger(self.tmp / "u.db").report("codex", 150, 1)
+
     def test_unknown_cap_has_no_share(self):
         led = Ledger(self.tmp / "u.db")
         self.assertIsNone(led.status("gemini-agy", {"window_hours": 5}).share)
@@ -184,6 +204,12 @@ class RouterTests(TempDataTest):
         for _ in range(40):  # 40/45 = 89%, over soft, under hard
             self.led.log("claude-code")
         self.assertEqual(self.route("fix this bug").lane, "codex")
+
+    def test_meter_report_over_hard_limit_skips_lane(self):
+        self.led.report("gemini-agy", 97, hours_left=3)
+        d = self.route("research and compare sources")
+        self.assertNotEqual(d.lane, "gemini-agy")
+        self.assertIn("gemini-agy", d.skipped)
 
     def test_disabled_and_banned_lanes_are_skipped(self):
         self.cfg["lanes"]["codex"]["terms"] = "banned"

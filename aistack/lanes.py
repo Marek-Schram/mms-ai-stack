@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import urllib.error
 import urllib.request
@@ -44,14 +45,35 @@ def _auth_headers(spec: dict) -> dict:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
+class LaneMissing(Exception):
+    """The lane's program or endpoint is not on this machine. Nothing was used."""
+
+
+def run_cli(cmd: list[str], timeout: int = 600) -> tuple[bool, str]:
+    """Run a lane CLI in its own process group. On timeout, kill the whole group so
+    no child (a stuck grep, a dev server) keeps eating RAM after the job ends."""
+    if not shutil.which(cmd[0]):
+        raise LaneMissing(f"{cmd[0]} is not installed or not on PATH")
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        return False, f"timed out after {timeout}s; killed the job and its child processes"
+    return proc.returncode == 0, (out if proc.returncode == 0 else out + err).strip()
+
+
 def run(spec: dict, prompt: str, timeout: int = 600) -> tuple[bool, str]:
     if spec["kind"] == "cli":
-        proc = subprocess.run(build_command(spec, prompt), capture_output=True, text=True, timeout=timeout)
-        out = proc.stdout if proc.returncode == 0 else (proc.stdout + proc.stderr)
-        return proc.returncode == 0, out.strip()
+        return run_cli(build_command(spec, prompt), timeout)
     url = endpoint_url(spec)
     if not url:
-        return False, f"no '{spec['endpoint']}' endpoint for this machine"
+        raise LaneMissing(f"no '{spec['endpoint']}' endpoint for this machine")
     body = json.dumps({"model": spec["model"], "messages": [{"role": "user", "content": prompt}]}).encode()
     headers = {"Content-Type": "application/json", **_auth_headers(spec)}
     req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=body, headers=headers)

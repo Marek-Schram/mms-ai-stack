@@ -27,7 +27,10 @@ Each machine has a file in `config/machines/`. Endpoints use Tailscale MagicDNS 
 One OpenAI-compatible endpoint (port 8317) in front of the local model and any API keys. Hermes on every machine points its custom provider at it. Plan logins do not go through it: see `terms.md`.
 
 ## Known limits
-- Usage ledgers are per machine until the server hosts one.
+- Plan caps are per account, but the job ledger is per machine. Until the server hosts one ledger, report each plan's own meter (`aistack usage report <lane> --percent N --hours-left H`). The router uses the higher of the meter and the ledger.
+- Hermes's main model (ChatGPT sign-in) and the `codex` lane share one ChatGPT allowance.
+- Private notes: `aistack search` hides their text by default, because Hermes's main model may be in the cloud. Private questions go to the local model with `aistack run --context --lane local-qwen`. Its answer still returns to Hermes. For fully private sessions, switch Hermes's main model to `local-qwen`.
+- Secret patterns are regex checks. They miss encoded or split secrets.
 - Plan caps are estimates until calibrated.
 - Lanes run only where their CLI is installed and signed in.
 - The screen coach is later work (`coach.md`).
