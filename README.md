@@ -1,2 +1,32 @@
 # mms-ai-stack
-My personal system for working with AI.
+
+My personal system for working with AI. Hermes Agent is the harness. This repo adds:
+Marek's personal AI stack. Hermes Agent is the harness. This repo adds:
+
+- **Second-brain search** shared by every AI (`aistack search`, `aistack context`)
+- **Privacy rules**: private notes stay on the local model, secrets go nowhere (`aistack privacy`)
+- **A plan router** across Claude Pro, ChatGPT Plus, Google AI Pro and local Qwen (`aistack route`, `aistack run`)
+- **A usage ledger** with caps marked official, measured or unknown (`aistack usage`)
+- **Setup for 3 machines** on Tailscale: Mac mini, Zenbook, server (`config/machines/`)
+- **CLIProxyAPI config** with only routes the provider terms allow (`aistack proxy`)
+
+Standard library Python only. All commands, modules and test counts: [INDEX.md](INDEX.md).
+
+## Quick start
+```bash
+scripts/install.sh
+aistack doctor
+aistack search "Repel beta"
+aistack route "fix this bug in my repo"
+```
+Full steps per machine: [docs/setup.md](docs/setup.md). How it fits: [docs/design.md](docs/design.md). Terms per route: [docs/terms.md](docs/terms.md).
+
+## Tests
+```bash
+scripts/test.sh                                         # unit tests + INDEX check
+AISTACK_REAL_BRAIN=~/second-brain scripts/test.sh        # also tests on your real notes
+scripts/smoke.sh                                        # real machine check, writes smoke-report.txt
+```
+
+## For AI maintainers
+Read [AGENTS.md](AGENTS.md) first.

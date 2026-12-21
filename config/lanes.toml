@@ -1,0 +1,128 @@
+# AI lanes: each plan or model the router can send a job to.
+#
+# Fields
+#   plan          what pays for it
+#   kind          "cli" (runs a command) or "http" (OpenAI-compatible endpoint)
+#   command       cli only; "{prompt}" is replaced with the job text
+#   endpoint      http only; name of an endpoint in config/machines/<machine>.toml
+#   model         http only; model name to send
+#   privacy       "local" (never leaves your machines) or "cloud"
+#   strengths     job types this lane is best at, best first
+#   rank          lower = tried first when two lanes fit equally
+#   window_hours  length of the plan's usage window
+#   cap_low/high  official estimate of jobs per window (units = one job). 0 = none published
+#   cap_source    "official-estimate", "measured" or "none-published". A measured cap in the
+#                 usage ledger always wins over these numbers (`aistack usage calibrate`).
+#   cap_url       where the numbers come from
+#   terms         "allowed" or "banned" for this exact route, with terms_url
+#   proxy_ok      may this plan's login go through CLIProxyAPI? See docs/terms.md
+#   enabled       false = router skips it
+
+[lanes.claude-code]
+plan = "Claude Pro"
+kind = "cli"
+command = ["claude", "-p", "{prompt}"]
+privacy = "cloud"
+strengths = ["code", "debug", "refactor", "plan"]
+rank = 1
+window_hours = 5
+cap_low = 45
+cap_high = 45
+cap_source = "official-estimate"
+cap_url = "https://support.claude.com/en/articles/8324991-about-claude-s-pro-plan-usage"
+cap_note = "About 45 short messages per 5 hours, shared with claude.ai. Weekly caps may apply. Code jobs use more."
+terms = "allowed"
+terms_url = "https://code.claude.com/docs/en/legal-and-compliance"
+terms_note = "Your own login in the unmodified Claude Code binary is allowed. The token in any other tool is not."
+proxy_ok = false
+enabled = true
+
+[lanes.codex]
+plan = "ChatGPT Plus"
+kind = "cli"
+command = ["codex", "exec", "{prompt}"]
+privacy = "cloud"
+strengths = ["quick", "draft", "test", "lint", "code"]
+rank = 2
+window_hours = 5
+cap_low = 17
+cap_high = 180
+cap_source = "official-estimate"
+cap_url = "https://learn.chatgpt.com/docs/pricing"
+cap_note = "Plus: 17-180 local messages per 5 hours on the main model, more on small models. Weekly limits may apply."
+terms = "allowed"
+terms_url = "https://thenewstack.io/sign-in-with-chatgpt/"
+terms_note = "Codex CLI is OpenAI's own tool. Hermes is an official 'Sign in with ChatGPT' partner (Sept 29, 2026)."
+proxy_ok = false
+enabled = true
+
+[lanes.gemini-agy]
+plan = "Google AI Pro"
+kind = "cli"
+command = ["agy", "-p", "{prompt}", "--output-format", "text"]
+privacy = "cloud"
+strengths = ["research", "long-docs", "pdf", "review"]
+rank = 3
+window_hours = 5
+cap_low = 0
+cap_high = 0
+cap_source = "none-published"
+cap_url = "https://blog.google/feed/new-antigravity-rate-limits-pro-ultra-subsribers/"
+cap_note = "Google says AI Pro quotas refresh every 5 hours but publishes no number. Calibrate from real use."
+terms = "allowed"
+terms_url = "https://antigravity.google/terms"
+terms_note = "Calling the unmodified agy CLI headless or as a subagent is allowed. Its OAuth token in other software is not."
+proxy_ok = false
+enabled = true
+
+[lanes.local-qwen]
+plan = "Local (Mac mini)"
+kind = "http"
+endpoint = "local_llm"
+model = "qwen3.5-9b"
+privacy = "local"
+strengths = ["private", "summary", "batch", "offline", "quick"]
+rank = 4
+window_hours = 0
+cap_low = 0
+cap_high = 0
+cap_source = "none-published"
+cap_url = ""
+cap_note = "No cap. Speed is the limit: llama.cpp on a 16 GB M1."
+terms = "allowed"
+terms_url = ""
+terms_note = "Your own hardware."
+proxy_ok = true
+enabled = true
+
+[lanes.gemini-api]
+plan = "Gemini API key (AI Studio)"
+kind = "http"
+endpoint = "cliproxy"
+model = "gemini-flash"
+privacy = "cloud"
+strengths = ["research", "long-docs", "quick"]
+rank = 5
+window_hours = 24
+cap_low = 0
+cap_high = 0
+cap_source = "none-published"
+cap_url = "https://ai.google.dev/gemini-api/docs/rate-limits"
+cap_note = "Free tier has per-day limits by model. Off until you add a key."
+terms = "allowed"
+terms_url = "https://ai.google.dev/gemini-api/terms"
+terms_note = "An API key is the official route for third-party tools and proxies."
+proxy_ok = true
+enabled = false
+
+[router]
+# Skip a lane above this share of its cap. Prefer lanes below soft_limit.
+soft_limit = 0.85
+hard_limit = 0.95
+# Words that pick a job type when the caller gives none. First match wins.
+[router.keywords]
+private = ["journal", "inbox", "diary", "personal", "health", "money", "salary", "people/"]
+code = ["bug", "test", "refactor", "function", "class", "error", "stack trace", "compile", "repo", "pr "]
+research = ["research", "compare", "sources", "pdf", "paper", "long doc", "summarize this report"]
+summary = ["summarize", "summary", "tl;dr", "recap"]
+quick = ["quick", "rename", "one line", "typo", "draft"]

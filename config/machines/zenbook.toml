@@ -1,0 +1,9 @@
+# Asus Zenbook 14 (Windows + WSL2). Runs Hermes. Uses the Mac mini model over Tailscale.
+hostnames = ["zenbook", "marek-zenbook"]
+brain_path = "~/second-brain"
+roles = ["harness", "coach-capture"]
+
+[endpoints]
+# Tailscale MagicDNS name of the Mac mini. Check with `tailscale status`.
+local_llm = "http://mac-mini:8080/v1"
+cliproxy = "http://mac-mini:8317/v1"

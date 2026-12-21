@@ -1,0 +1,33 @@
+# Design (1 page)
+
+## What it is
+Hermes Agent is the harness on every machine. `aistack` is a small command tool that Hermes calls through 3 skills. It does 4 jobs:
+
+1. **Search the second brain.** SQLite full-text index over `~/second-brain`. One brain, synced through GitHub, the same on every machine.
+2. **Keep private notes local.** Notes in private folders, or marked `private: true`, go only to the local model. Text that looks like a key or card number goes nowhere.
+3. **Route each job to a plan.** Claude Code (Claude Pro), Codex (ChatGPT Plus), Antigravity `agy` (Google AI Pro), or local Qwen. The router picks by job type, privacy and usage left.
+4. **Track usage.** A ledger counts jobs per plan window. Caps start as official estimates and become measured caps the first time a plan says "limit reached".
+
+## How a job flows
+1. You type a task in Hermes (main model: ChatGPT Plus through Hermes's own Sign in with ChatGPT).
+2. Hermes runs `aistack context` to load your notes, then `aistack route`.
+3. Hermes hands the job to that lane with its own delegation skill (`claude-code`, `codex`, `antigravity-cli`) or the local model.
+4. Hermes runs `aistack usage log <lane>`.
+
+## Machines (Tailscale)
+| Machine | Runs | Uses |
+|---|---|---|
+| Mac mini | Hermes, llama.cpp (Qwen3.5 9B), CLIProxyAPI | itself |
+| Zenbook (WSL2) | Hermes, screen coach later | Mac mini model and proxy over Tailscale |
+| Server (later) | Hermes, CLIProxyAPI (moves here), shared usage ledger | Mac mini model |
+
+Each machine has a file in `config/machines/`. Endpoints use Tailscale MagicDNS names (`mac-mini`, `server`).
+
+## CLIProxyAPI's role
+One OpenAI-compatible endpoint (port 8317) in front of the local model and any API keys. Hermes on every machine points its custom provider at it. Plan logins do not go through it: see `terms.md`.
+
+## Known limits
+- Usage ledgers are per machine until the server hosts one.
+- Plan caps are estimates until calibrated.
+- Lanes run only where their CLI is installed and signed in.
+- The screen coach is later work (`coach.md`).

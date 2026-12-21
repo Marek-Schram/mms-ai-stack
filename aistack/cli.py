@@ -1,0 +1,300 @@
+"""Command line entry point: `aistack <command>`.
+
+Every command is listed in COMMANDS (name, one-line help). INDEX.md is built
+from that list, so add new commands there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import config, doctor, hermes, index_gen, lanes, proxy, trim
+from .brain import BrainIndex, build_context
+from .privacy import BLOCKED, Rules
+from .router import choose
+from .usage import Ledger
+
+COMMANDS = [
+    ("search", "search the second brain (SQLite full-text)"),
+    ("context", "build a context pack for a task: core notes + best hits, privacy-checked"),
+    ("privacy", "check text or a file: cloud-ok, local-only or blocked"),
+    ("route", "pick the best lane for a job (no run)"),
+    ("run", "route and run a job; dry run unless --yes"),
+    ("usage", "show jobs per lane against caps; log or calibrate a cap"),
+    ("trim", "cut wasted tokens from a prompt and show the saving"),
+    ("doctor", "health check for this machine"),
+    ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
+    ("hermes", "print this machine's Hermes config block, or install the aistack skills"),
+    ("index", "rewrite INDEX.md from the code (--check for CI)"),
+]
+
+
+def _print(obj, as_json: bool):
+    if as_json:
+        print(json.dumps(obj, indent=2, default=str))
+    else:
+        print(obj)
+
+
+def cmd_search(a):
+    idx = BrainIndex()
+    idx.refresh()
+    hits = idx.search(a.query, limit=a.limit, folder=a.folder)
+    if a.json:
+        _print([h.__dict__ for h in hits], True)
+    else:
+        for h in hits:
+            print(f"{h.score:6.2f}  {h.path}  [{h.privacy}]\n        {h.snippet}")
+        if not hits:
+            print("no matches")
+    return 0
+
+
+def cmd_context(a):
+    idx = BrainIndex()
+    idx.refresh()
+    pack = build_context(idx, a.task, k=a.k, budget_chars=a.budget, cloud_only=a.cloud)
+    text = trim.trim(pack.text) if a.trim else pack.text
+    if a.json:
+        _print({"files": pack.files, "privacy": pack.privacy.level, "reasons": pack.privacy.reasons,
+                "chars": len(text), "text": text}, True)
+    else:
+        print(f"# privacy: {pack.privacy.level}; files: {', '.join(pack.files)}")
+        print(text)
+    return 2 if pack.privacy.level == BLOCKED else 0
+
+
+def _read_input(a) -> str:
+    if getattr(a, "file", None):
+        return Path(a.file).read_text(encoding="utf-8", errors="replace")
+    if getattr(a, "text", None):
+        return a.text
+    return sys.stdin.read()
+
+
+def cmd_privacy(a):
+    rules = Rules()
+    text = _read_input(a)
+    sources = [(a.brain_path, None)] if a.brain_path else []
+    v = rules.check(text, sources)
+    _print({"level": v.level, "reasons": v.reasons}, True)
+    return 2 if v.level == BLOCKED else 0
+
+
+def _decide(a, ledger):
+    lanes_cfg = config.load_lanes()
+    rules = Rules()
+    sources = [(p, None) for p in (a.source or [])]
+    verdict = rules.check(a.job, sources)
+    up = None
+    if a.check_up:
+        up = {n: lanes.is_up(n, s)[0] for n, s in lanes_cfg["lanes"].items() if s.get("enabled", True)}
+    if a.lane and a.lane not in lanes_cfg["lanes"]:
+        raise SystemExit(f"unknown lane {a.lane}; see config/lanes.toml")
+    return lanes_cfg, choose(a.job, lanes_cfg, ledger, verdict, job_type=a.type, up=up, only=a.lane)
+
+
+def cmd_route(a):
+    ledger = Ledger()
+    _cfg, d = _decide(a, ledger)
+    _print({"lane": d.lane, "job_type": d.job_type, "reason": d.reason, "waiting": d.waiting,
+            "skipped": d.skipped}, True)
+    return 0 if d.lane else 3
+
+
+def cmd_run(a):
+    ledger = Ledger()
+    cfg, d = _decide(a, ledger)
+    if not d.lane:
+        print(f"not run: {d.reason}")
+        return 3
+    spec = cfg["lanes"][d.lane]
+    shown = lanes.build_command(spec, "<job>") if spec["kind"] == "cli" else [f"POST {lanes.endpoint_url(spec)}"]
+    print(f"lane: {d.lane} ({d.reason})\ncommand: {' '.join(shown)}")
+    if not a.yes:
+        print("dry run: add --yes to run it")
+        return 0
+    ok, out = lanes.run(spec, a.job)
+    ledger.log(d.lane, 1.0, ok=ok, note=d.job_type)
+    print(out)
+    return 0 if ok else 1
+
+
+def cmd_usage(a):
+    ledger = Ledger()
+    cfg = config.load_lanes()["lanes"]
+    if a.action == "log":
+        ledger.log(a.lane, a.units, note="manual")
+        print(f"logged {a.units} on {a.lane}")
+        return 0
+    if a.action == "calibrate":
+        cap = ledger.calibrate(a.lane, float(cfg[a.lane].get("window_hours", 5)))
+        print(f"{a.lane}: measured cap = {cap:g} jobs per {cfg[a.lane].get('window_hours')} h")
+        return 0
+    rows = []
+    for name, spec in cfg.items():
+        st = ledger.status(name, spec)
+        rows.append({"lane": name, "plan": spec.get("plan"), "used": st.used,
+                     "cap": st.cap, "share": None if st.share is None else round(st.share, 2),
+                     "cap_source": st.cap_source, "window_hours": st.window_hours,
+                     "enabled": spec.get("enabled", True)})
+    if a.json:
+        _print(rows, True)
+    else:
+        for r in rows:
+            cap = "unknown" if r["cap"] is None else f"{r['cap']:g}"
+            print(f"{r['lane']:12} {r['used']:>5g}/{cap:<7} per {r['window_hours']:g}h  ({r['cap_source']})"
+                  f"{'' if r['enabled'] else '  [off]'}")
+    return 0
+
+
+def cmd_trim(a):
+    text = _read_input(a)
+    out = trim.trim(text)
+    if a.stats:
+        _print(trim.stats(text, out), True)
+    else:
+        sys.stdout.write(out)
+    return 0
+
+
+def cmd_doctor(a):
+    checks = doctor.run_checks(include_network=not a.offline)
+    print(doctor.summary(checks))
+    if a.verbose:
+        for c in checks:
+            print(f"  [{'ok' if c.ok else ('FAIL' if c.core else 'warn')}] {c.name}: {c.detail}")
+    return 0 if all(c.ok for c in checks if c.core) else 1
+
+
+def cmd_proxy(a):
+    if a.action == "config":
+        m = config.current_machine()
+        url = (m.endpoints.get("local_llm") if m else None) or "http://127.0.0.1:8080/v1"
+        text = proxy.render_config(local_llm_url=url)
+        if a.out:
+            out = Path(os.path.expanduser(a.out))
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text)
+            os.chmod(out, 0o600)
+            print(f"wrote {out} (mode 600)")
+        else:
+            print(text)
+        return 0
+    findings = []
+    if a.config:
+        findings += proxy.check_config_text(Path(os.path.expanduser(a.config)).read_text(), a.config)
+    findings += proxy.check_auth_dir(Path(os.path.expanduser(a.auth_dir)))
+    for f in findings:
+        print(f"[{f.status}] {f.where}: {f.channel}: {f.why} {f.source}")
+    if not findings:
+        print("no plan logins found")
+    return 1 if any(f.status == "banned" for f in findings) else 0
+
+
+def cmd_hermes(a):
+    if a.action == "config":
+        print(hermes.config_block(config.current_machine()))
+        return 0
+    for p in hermes.install_skills(Path(os.path.expanduser(a.dest)) if a.dest else None):
+        print(f"installed {p}")
+    return 0
+
+
+def cmd_index(a):
+    ok = index_gen.write(check=a.check)
+    if a.check and not ok:
+        print("INDEX.md is stale: run `aistack index`")
+        return 1
+    print("INDEX.md up to date" if a.check else "wrote INDEX.md")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="aistack", description="Personal AI stack on top of Hermes Agent.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    helps = dict(COMMANDS)
+
+    s = sub.add_parser("search", help=helps["search"])
+    s.add_argument("query")
+    s.add_argument("-n", "--limit", type=int, default=5)
+    s.add_argument("--folder")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_search)
+
+    s = sub.add_parser("context", help=helps["context"])
+    s.add_argument("task")
+    s.add_argument("-k", type=int, default=4)
+    s.add_argument("--budget", type=int, default=12000)
+    s.add_argument("--trim", action="store_true")
+    s.add_argument("--cloud", action="store_true", help="leave out private notes so a cloud lane may use the pack")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_context)
+
+    s = sub.add_parser("privacy", help=helps["privacy"])
+    s.add_argument("--text")
+    s.add_argument("--file")
+    s.add_argument("--brain-path", help="path inside the brain, e.g. inbox/inbox.md")
+    s.set_defaults(fn=cmd_privacy)
+
+    for name, fn in (("route", cmd_route), ("run", cmd_run)):
+        s = sub.add_parser(name, help=helps[name])
+        s.add_argument("job")
+        s.add_argument("--type", help="job type, e.g. code, research, private, quick")
+        s.add_argument("--source", action="append", help="brain path the job uses (repeatable)")
+        s.add_argument("--check-up", action="store_true", help="skip lanes that are not reachable")
+        s.add_argument("--lane", help="force this lane (safety rules still apply)")
+        if name == "run":
+            s.add_argument("--yes", action="store_true", help="really run it")
+        s.set_defaults(fn=fn)
+
+    s = sub.add_parser("usage", help=helps["usage"])
+    s.add_argument("action", nargs="?", default="show", choices=["show", "log", "calibrate"])
+    s.add_argument("lane", nargs="?")
+    s.add_argument("--units", type=float, default=1.0)
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_usage)
+
+    s = sub.add_parser("trim", help=helps["trim"])
+    s.add_argument("--text")
+    s.add_argument("--file")
+    s.add_argument("--stats", action="store_true")
+    s.set_defaults(fn=cmd_trim)
+
+    s = sub.add_parser("doctor", help=helps["doctor"])
+    s.add_argument("--verbose", "-v", action="store_true")
+    s.add_argument("--offline", action="store_true", help="skip network checks")
+    s.set_defaults(fn=cmd_doctor)
+
+    s = sub.add_parser("proxy", help=helps["proxy"])
+    s.add_argument("action", choices=["config", "check"])
+    s.add_argument("--out", help="config: write here (chmod 600), e.g. ~/.cli-proxy-api/config.yaml")
+    s.add_argument("--config", help="check: a CLIProxyAPI config.yaml")
+    s.add_argument("--auth-dir", default="~/.cli-proxy-api", help="check: CLIProxyAPI auth dir")
+    s.set_defaults(fn=cmd_proxy)
+
+    s = sub.add_parser("hermes", help=helps["hermes"])
+    s.add_argument("action", choices=["config", "install-skills"])
+    s.add_argument("--dest", help="install-skills: target skills dir (default ~/.hermes/skills)")
+    s.set_defaults(fn=cmd_hermes)
+
+    s = sub.add_parser("index", help=helps["index"])
+    s.add_argument("--check", action="store_true")
+    s.set_defaults(fn=cmd_index)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.cmd == "usage" and args.action in ("log", "calibrate") and not args.lane:
+        print("usage log/calibrate needs a lane name")
+        return 2
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

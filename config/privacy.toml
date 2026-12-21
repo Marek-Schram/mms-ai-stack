@@ -1,0 +1,19 @@
+# What counts as private. Private content goes only to lanes with privacy = "local".
+# If no local lane is up, the job waits. It never falls back to the cloud.
+
+# Second-brain folders (relative to the brain root) that are always private.
+private_folders = ["inbox", "journal", "people", "voice", "wiki", "vault"]
+
+# A note with `private: true` in its YAML front matter is private wherever it lives.
+frontmatter_key = "private"
+
+# Text that must never be sent anywhere, not even to the local model.
+# A match blocks the job and prints which rule matched (never the match itself).
+[block_patterns]
+openai_key = 'sk-[A-Za-z0-9_-]{20,}'
+anthropic_key = 'sk-ant-[A-Za-z0-9_-]{20,}'
+google_key = 'AIza[0-9A-Za-z_-]{35}'
+github_token = 'gh[pousr]_[A-Za-z0-9]{36,}'
+private_key = '-----BEGIN [A-Z ]*PRIVATE KEY-----'
+card_number = '\b(?:\d[ -]?){15,16}\b'
+us_ssn = '\b\d{3}-\d{2}-\d{4}\b'

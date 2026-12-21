@@ -1,0 +1,11 @@
+# Mac mini (M1, 16 GB). Runs the local model and, for now, CLIProxyAPI.
+# Set `hostnames` to the output of `hostname -s` on this machine.
+hostnames = ["mac-mini", "marek-mac-mini"]
+brain_path = "~/second-brain"
+roles = ["harness", "local-model-host", "proxy-host"]
+
+[endpoints]
+# llama.cpp server (Qwen3.5 9B). Bind to the Tailscale IP or 0.0.0.0 with --api-key.
+local_llm = "http://127.0.0.1:8080/v1"
+# CLIProxyAPI default port is 8317.
+cliproxy = "http://127.0.0.1:8317/v1"

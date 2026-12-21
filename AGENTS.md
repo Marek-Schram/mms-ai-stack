@@ -1,0 +1,41 @@
+# AGENTS.md: rules for any AI that changes this repo
+
+This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo adds a plan router, second-brain search, privacy rules, and setup for 3 machines. AI maintains it. Marek guides.
+
+## Start here
+1. Read `INDEX.md`. It lists every command, module, skill and test count. A script writes it.
+2. Read `docs/design.md` (1 page) for how the parts fit.
+3. Read `docs/terms.md` before you touch lanes, the proxy or logins.
+
+## Hard rules
+1. Standard library only. Python 3.11+. No new dependencies without Marek's yes.
+2. Stay small. The core is 11 commands. Before you add a command, show Marek why an existing one cannot do it. Delete code that nothing uses.
+3. Every change has a test. A bug fix starts with a test that fails before the fix.
+4. Run `scripts/test.sh` before every commit. It must pass.
+5. Run `python -m aistack index` after you add or remove a command, module, skill or test. Never edit `INDEX.md` by hand. CI fails if it is stale.
+6. No fake proof. Do not write tests that only check data the same test made up, then call it "verified". Use the fixture brain for unit tests and `tests/test_real_brain.py` for real data. Say plainly what ran on real data and what did not.
+7. Never commit secrets: API keys, tokens, passwords, Tailscale auth keys, CLIProxyAPI auth files. Keys come from env vars or `~/.hermes/.env`. `aistack privacy` must keep blocking them.
+8. Never add a lane or proxy route that sends a consumer plan login (Claude, Gemini CLI, Antigravity) through CLIProxyAPI or any other tool. Those are banned by the providers. Check `docs/terms.md` and update it with a dated source if terms change.
+9. Private notes (inbox, journal, people, voice, or `private: true`) go only to `privacy = "local"` lanes. If no local lane is up, the job waits. Never add a cloud fallback for private jobs.
+10. Caps in `config/lanes.toml` must say their source: `official-estimate` (with `cap_url`), `measured`, or `none-published`. Never invent a number.
+
+## Layout
+| Path | What |
+|---|---|
+| `aistack/` | the code, one module per job (see `INDEX.md`) |
+| `config/lanes.toml` | AI lanes: plan, command, strengths, caps, terms |
+| `config/privacy.toml` | private folders and secret patterns |
+| `config/machines/*.toml` | one file per machine: brain path, endpoints over Tailscale |
+| `hermes/skills/` | Hermes skills, installed as `aistack-<name>` |
+| `proxy/` | CLIProxyAPI notes; the config itself is written by `aistack proxy config` |
+| `tests/` | unit tests (fixture brain) and real-data tests |
+| `scripts/` | `test.sh` (all tests), `smoke.sh` (one-command check on a real machine), `install.sh` |
+| `docs/` | design, setup steps, terms, coach (later) |
+
+## Style
+- Write docs in short, plain sentences. Answer first. Tables for options. No em dashes.
+- Keep modules under about 250 lines. Each module starts with a docstring that says what it does in one line (INDEX.md shows it).
+
+## Commit
+- Message: `<area>: <what changed>`, for example `router: skip lanes over hard limit`.
+- Work on a branch. Marek merges.

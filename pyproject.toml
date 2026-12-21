@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aistack"
+version = "0.1.0"
+description = "Marek's personal AI stack: plan router, second-brain search and Hermes setup."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+aistack = "aistack.cli:main"
+
+[tool.setuptools]
+packages = ["aistack"]

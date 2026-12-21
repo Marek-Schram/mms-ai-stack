@@ -1,0 +1,9 @@
+# Future always-on server on Tailscale. Move CLIProxyAPI here when it exists,
+# then point the other machines' `cliproxy` endpoint at "http://server:8317/v1".
+hostnames = ["server", "marek-server"]
+brain_path = "~/second-brain"
+roles = ["harness", "proxy-host-later"]
+
+[endpoints]
+local_llm = "http://mac-mini:8080/v1"
+cliproxy = "http://127.0.0.1:8317/v1"

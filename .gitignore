@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.egg-info/
+smoke-report.txt
+.env
+*.db
+# CLIProxyAPI logins and configs with keys never belong here
+.cli-proxy-api/
+auths/
