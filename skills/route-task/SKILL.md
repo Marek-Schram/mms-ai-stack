@@ -6,6 +6,8 @@ description: Pick which of Marek's AI plans should do a job (Claude Code, Codex,
 # Route a task
 
 ## Steps
+If the `aistack` MCP tools are loaded, call `route_job` instead of step 1.
+
 1. Run `aistack route "<one-line job>"`. Add `--source <brain path>` for each note the job uses, so private notes stay local. Add `--check-up` to skip lanes that are not reachable.
 2. Read the JSON: `lane`, `reason`, `skipped`.
 3. Hand the job to that lane with Hermes's own skill for it:

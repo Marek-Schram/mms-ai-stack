@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from aistack import cli, config, hermes, index_gen, proxy
+from aistack import cli, config, index_gen, proxy, setup
 
 from .helpers import TempDataTest
 
@@ -82,23 +82,45 @@ class ProxyTests(TempDataTest):
         self.assertEqual(oct(out.stat().st_mode & 0o777), "0o600")
 
 
-class HermesTests(TempDataTest):
+class SetupTests(TempDataTest):
     def test_skills_have_frontmatter(self):
-        for name in hermes.skill_names():
-            text = (hermes.SKILLS_SRC / name / "SKILL.md").read_text()
+        for name in setup.skill_names():
+            text = (setup.SKILLS_SRC / name / "SKILL.md").read_text()
             with self.subTest(skill=name):
                 self.assertTrue(text.startswith("---\n"))
                 self.assertIn(f"name: {name}", text)
                 self.assertIn("description:", text)
 
-    def test_install_copies_with_prefix(self):
-        written = hermes.install_skills(self.tmp / "skills")
-        self.assertEqual(len(written), len(hermes.skill_names()))
-        self.assertTrue(all(p.name.startswith("aistack-") for p in written))
+    def test_sync_copies_with_prefix_and_matching_name(self):
+        for target in setup.TARGETS:
+            with self.subTest(target=target):
+                written = setup.sync_skills(target, self.tmp / target)
+                self.assertEqual(len(written), len(setup.skill_names()))
+                for folder in written:
+                    self.assertTrue(folder.name.startswith("aistack-"))
+                    self.assertFalse(folder.is_symlink())
+                    self.assertIn(f"name: {folder.name}\n", (folder / "SKILL.md").read_text())
+
+    def test_sync_replaces_old_copy_and_keeps_other_skills(self):
+        base = self.tmp / "skills"
+        (base / "my-own-skill").mkdir(parents=True)
+        (base / "aistack-brain-search").mkdir()
+        (base / "aistack-brain-search" / "stale.txt").write_text("old")
+        setup.sync_skills("claude", base)
+        self.assertTrue((base / "my-own-skill").is_dir())
+        self.assertFalse((base / "aistack-brain-search" / "stale.txt").exists())
+
+    def test_mcp_config_for_every_harness(self):
+        for h in setup.HARNESSES:
+            with self.subTest(harness=h):
+                self.assertIn("aistack", setup.mcp_config(h))
+                self.assertIn("mcp", setup.mcp_config(h))
+        with self.assertRaises(ValueError):
+            setup.mcp_config("nope")
 
     def test_config_block_uses_machine_proxy(self):
         m = config.Machine("zenbook", endpoints={"cliproxy": "http://mac-mini:8317/v1"})
-        block = hermes.config_block(m)
+        block = setup.hermes_config_block(m)
         self.assertIn("base_url: http://mac-mini:8317/v1", block)
         self.assertIn("key_env: AISTACK_PROXY_KEY", block)
 

@@ -6,7 +6,7 @@ description: Show how much of each AI plan Marek has used in its current window,
 # Plan usage and health
 
 ## Steps
-1. Run `aistack usage`. Each line shows jobs used / cap per window and where the cap comes from:
+1. Run `aistack usage` (or the `plan_usage` MCP tool). Each line shows jobs used / cap per window and where the cap comes from:
    - `measured`: from a real "limit reached" on this machine. Trust it.
    - `official-estimate`: low end of the plan's published range. A guess.
    - `none-published`: no number exists yet. Calibrate it.

@@ -8,6 +8,9 @@ My personal system for working with AI. Hermes Agent is the harness. This repo a
 - **A usage ledger** with caps marked official, measured or unknown (`aistack usage`)
 - **Setup for 3 machines** on Tailscale: Mac mini, Zenbook, server (`config/machines/`)
 - **CLIProxyAPI config** with only routes the provider terms allow (`aistack proxy`)
+- **An MCP server** so Hermes, Claude Code, Codex and Antigravity share the same brain and router (`aistack mcp`, see [docs/mcp.md](docs/mcp.md))
+- **Shared skills** copied into every harness (`aistack setup skills`)
+- **Brain notes**: any AI saves a tagged fact to your second brain (`aistack note`)
 
 Standard library Python only. All commands, modules and test counts: [INDEX.md](INDEX.md).
 

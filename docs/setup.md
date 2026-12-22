@@ -16,12 +16,14 @@ If `hostname -s` is not in `config/machines/<machine>.toml`, add it there (and c
 ```bash
 curl -fsSL https://hermesagent.com/install.sh | bash      # installer from the Hermes quickstart (hermes-agent.nousresearch.com points here)
 hermes model          # pick "ChatGPT or Codex Subscription", sign in with your Plus account
-aistack hermes install-skills
-aistack hermes config  # paste the printed block into ~/.hermes/config.yaml only if you want local Qwen as default
+aistack setup skills                 # copies the skills into Hermes, Claude Code and ~/.agents (Codex, Antigravity)
+aistack setup mcp --harness hermes   # paste the printed block into ~/.hermes/config.yaml
+aistack setup hermes                 # local Qwen block, only if you want it as default
 hermes skills install official/autonomous-ai-agents/antigravity-cli
 hermes doctor
 ```
-Check: in Hermes, ask "use brain-search to find my Repel beta status".
+Check: in Hermes, ask "use brain_search to find my Repel beta status".
+Other harnesses: `aistack setup mcp --harness claude-code` (or `codex`, `agy`). Extra servers: `docs/mcp.md`.
 
 ## 3. Plan CLIs (where you want each lane)
 ```bash

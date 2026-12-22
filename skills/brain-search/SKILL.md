@@ -8,6 +8,8 @@ description: Search Marek's second brain before answering anything about him, hi
 Marek's notes live in `~/second-brain`. Search them before you ask him anything.
 
 ## Steps
+If the `aistack` MCP tools are loaded, use `brain_search`, `brain_context` and `brain_note`. They hide private note text for you. Otherwise use the commands below.
+
 1. Run `aistack search "<2-5 key words>" -n 5` with the terminal tool.
 2. Read the top files with read_file. Start with `core/me.md`, `core/preferences.md` and `core/now.md` if you have not read them this session.
 3. For a bigger task, run `aistack context "<task>" --trim --json`. It returns core notes plus the best hits, cut to a size budget, with a `privacy` field.
@@ -21,3 +23,7 @@ Marek's notes live in `~/second-brain`. Search them before you ask him anything.
 ## Example
 Input: "What did I decide about the Repel beta?"
 Run: `aistack search "Repel beta decision" -n 5`, then read `projects/repel.md` and search `decisions/log.md`.
+
+## Save what you learn
+When Marek states a durable fact, preference or decision, save it in one line:
+`aistack note "<fact>" --src hermes --stated` (or the `brain_note` tool). Use `--stated` only for his own words.

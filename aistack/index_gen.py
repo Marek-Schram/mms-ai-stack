@@ -51,7 +51,7 @@ def render() -> str:
 
     files = [f for f in _tracked_files() if f != "INDEX.md"] + ["INDEX.md"]
     modules = sorted((ROOT / "aistack").glob("*.py"))
-    skills = sorted(p.parent.name for p in (ROOT / "hermes" / "skills").glob("*/SKILL.md"))
+    skills = sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md"))
     lines = [
         "# INDEX",
         "",
@@ -61,7 +61,7 @@ def render() -> str:
         "|---|---|",
         f"| Commands | {len(COMMANDS)} |",
         f"| Python modules | {len(modules)} |",
-        f"| Hermes skills | {len(skills)} |",
+        f"| Skills | {len(skills)} |",
         f"| Tests | {_count_tests()} |",
         f"| Files in git | {len(files)} |",
         "",
@@ -71,8 +71,8 @@ def render() -> str:
     lines += [f"- `aistack {name}`: {help_}" for name, help_ in COMMANDS]
     lines += ["", "## Modules", ""]
     lines += [f"- `aistack/{m.name}`: {_module_doc(m)}" for m in modules if m.name != "__init__.py"]
-    lines += ["", "## Hermes skills", ""]
-    lines += [f"- `hermes/skills/{s}`" for s in skills]
+    lines += ["", "## Skills (copied into Hermes, Claude Code, Codex and Antigravity)", ""]
+    lines += [f"- `skills/{s}`" for s in skills]
     return "\n".join(lines) + "\n"
 
 

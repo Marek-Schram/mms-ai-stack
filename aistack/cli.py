@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, hermes, index_gen, lanes, proxy, trim
-from .brain import BrainIndex, build_context
+from . import config, doctor, index_gen, lanes, proxy, setup, trim
+from .brain import BrainIndex, add_note, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
 from .usage import Ledger
@@ -21,6 +21,7 @@ from .usage import Ledger
 COMMANDS = [
     ("search", "search the second brain (SQLite full-text)"),
     ("context", "build a context pack for a task: core notes + best hits, privacy-checked"),
+    ("note", "save one tagged fact to the second-brain inbox (refuses secrets and duplicates)"),
     ("privacy", "check text or a file: cloud-ok, local-only or blocked"),
     ("route", "pick the best lane for a job (no run)"),
     ("run", "route and run a job; dry run unless --yes"),
@@ -28,7 +29,8 @@ COMMANDS = [
     ("trim", "cut wasted tokens from a prompt and show the saving"),
     ("doctor", "health check for this machine"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
-    ("hermes", "print this machine's Hermes config block, or install the aistack skills"),
+    ("setup", "print Hermes or MCP config for a harness, or copy the skills into a harness"),
+    ("mcp", "run the MCP server (stdio) so any harness can use brain, router and usage tools"),
     ("index", "rewrite INDEX.md from the code (--check for CI)"),
 ]
 
@@ -221,12 +223,31 @@ def cmd_proxy(a):
     return 1 if any(f.status == "banned" for f in findings) else 0
 
 
-def cmd_hermes(a):
-    if a.action == "config":
-        print(hermes.config_block(config.current_machine()))
+def cmd_note(a):
+    ok, why = add_note(config.brain_path(), a.text, a.src, a.stated, rel_path=a.file)
+    print(why)
+    return 0 if ok else 1
+
+
+def cmd_setup(a):
+    if a.action == "hermes":
+        print(setup.hermes_config_block(config.current_machine()))
         return 0
-    for p in hermes.install_skills(Path(os.path.expanduser(a.dest)) if a.dest else None):
-        print(f"installed {p}")
+    if a.action == "mcp":
+        for h in ([a.harness] if a.harness else setup.HARNESSES):
+            print(f"## {h}\n{setup.mcp_config(h)}")
+        return 0
+    targets = [a.target] if a.target else list(setup.TARGETS)
+    for t in targets:
+        dest = Path(os.path.expanduser(a.dest)) if a.dest else None
+        for p in setup.sync_skills(t, dest):
+            print(f"{t}: {p}")
+    return 0
+
+
+def cmd_mcp(a):
+    from .mcp import serve
+    serve(src=a.src)
     return 0
 
 
@@ -308,10 +329,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--auth-dir", default="~/.cli-proxy-api", help="check: CLIProxyAPI auth dir")
     s.set_defaults(fn=cmd_proxy)
 
-    s = sub.add_parser("hermes", help=helps["hermes"])
-    s.add_argument("action", choices=["config", "install-skills"])
-    s.add_argument("--dest", help="install-skills: target skills dir (default ~/.hermes/skills)")
-    s.set_defaults(fn=cmd_hermes)
+    s = sub.add_parser("note", help=helps["note"])
+    s.add_argument("text")
+    s.add_argument("--src", default="cli", help="tool that learned it, e.g. hermes")
+    s.add_argument("--stated", action="store_true", help="Marek said it (default: inferred)")
+    s.add_argument("--file", default="inbox/inbox.md", help="brain file, default inbox/inbox.md")
+    s.set_defaults(fn=cmd_note)
+
+    s = sub.add_parser("setup", help=helps["setup"])
+    s.add_argument("action", choices=["hermes", "mcp", "skills"])
+    s.add_argument("--harness", choices=list(setup.HARNESSES), help="mcp: one harness (default all)")
+    s.add_argument("--target", choices=list(setup.TARGETS), help="skills: one target (default all)")
+    s.add_argument("--dest", help="skills: copy into this folder instead (for tests)")
+    s.set_defaults(fn=cmd_setup)
+
+    s = sub.add_parser("mcp", help=helps["mcp"])
+    s.add_argument("--src", default="mcp", help="harness name used to tag brain notes")
+    s.set_defaults(fn=cmd_mcp)
 
     s = sub.add_parser("index", help=helps["index"])
     s.add_argument("--check", action="store_true")

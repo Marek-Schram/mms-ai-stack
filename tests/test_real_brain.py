@@ -80,6 +80,23 @@ class RealBrainTests(unittest.TestCase):
         self.assertEqual(pack.privacy.level, CLOUD_OK)
         self.assertIn("projects/repel.md", pack.files)
 
+    def test_mcp_server_on_real_brain(self):
+        import json
+        import subprocess
+        import sys
+        env = dict(os.environ, AISTACK_BRAIN=str(self.root), AISTACK_DATA=self._tmp.name)
+        p = subprocess.run([sys.executable, "-m", "aistack", "mcp"], input="\n".join(json.dumps(m) for m in [
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "brain_search", "arguments": {"query": "Repel beta", "limit": 5},
+                "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}},
+        ]) + "\n", capture_output=True, text=True, timeout=60, env=env,
+            cwd=os.path.dirname(os.path.dirname(__file__)))
+        hits = json.loads(p.stdout.splitlines()[0])["result"]["structuredContent"]["hits"]
+        self.assertIn("projects/repel.md", [h["path"] for h in hits])
+        for h in hits:
+            if h["privacy"] != "cloud-ok":
+                self.assertIsNone(h["snippet"], h["path"])
+
     def test_trim_saves_tokens_on_real_context(self):
         pack = build_context(self.idx, "Repel beta blockers", k=4, budget_chars=12000)
         s = trim.stats(pack.text, trim.trim(pack.text))

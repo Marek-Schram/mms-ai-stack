@@ -5,11 +5,11 @@ This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo a
 ## Start here
 1. Read `INDEX.md`. It lists every command, module, skill and test count. A script writes it.
 2. Read `docs/design.md` (1 page) for how the parts fit.
-3. Read `docs/terms.md` before you touch lanes, the proxy or logins.
+3. Read `docs/terms.md` before you touch lanes, the proxy or logins. Read `docs/mcp.md` before you add an MCP server or tool.
 
 ## Hard rules
 1. Standard library only. Python 3.11+. No new dependencies without Marek's yes.
-2. Stay small. The core is 11 commands. Before you add a command, show Marek why an existing one cannot do it. Delete code that nothing uses.
+2. Stay small. The core is 13 commands and 5 MCP tools. Before you add a command, show Marek why an existing one cannot do it. Delete code that nothing uses.
 3. Every change has a test. A bug fix starts with a test that fails before the fix.
 4. Run `scripts/test.sh` before every commit. It must pass.
 5. Run `python -m aistack index` after you add or remove a command, module, skill or test. Never edit `INDEX.md` by hand. CI fails if it is stale.
@@ -26,7 +26,7 @@ This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo a
 | `config/lanes.toml` | AI lanes: plan, command, strengths, caps, terms |
 | `config/privacy.toml` | private folders and secret patterns |
 | `config/machines/*.toml` | one file per machine: brain path, endpoints over Tailscale |
-| `hermes/skills/` | Hermes skills, installed as `aistack-<name>` |
+| `skills/` | skills, copied into each harness as `aistack-<name>` by `aistack setup skills` |
 | `proxy/` | CLIProxyAPI notes; the config itself is written by `aistack proxy config` |
 | `tests/` | unit tests (fixture brain) and real-data tests |
 | `scripts/` | `test.sh` (all tests), `smoke.sh` (one-command check on a real machine), `install.sh` |
