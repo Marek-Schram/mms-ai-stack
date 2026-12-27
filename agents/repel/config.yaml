@@ -1,0 +1,39 @@
+{
+  "mcp_servers": {
+    "aistack": {
+      "command": "aistack",
+      "args": [
+        "mcp",
+        "--src",
+        "hermes-repel"
+      ],
+      "timeout": 120
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--isolated",
+        "--no-usage-statistics"
+      ],
+      "idle_timeout_seconds": 900
+    }
+  },
+  "skills": {
+    "external_dirs": [
+      "~/.agents/skills"
+    ],
+    "disabled": [
+      "aistack-plan-usage"
+    ]
+  },
+  "tools": {
+    "tool_search": {
+      "enabled": "auto"
+    }
+  }
+}

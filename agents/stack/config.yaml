@@ -1,0 +1,27 @@
+{
+  "mcp_servers": {
+    "aistack": {
+      "command": "aistack",
+      "args": [
+        "mcp",
+        "--src",
+        "hermes-stack"
+      ],
+      "timeout": 120
+    },
+    "context7": {
+      "url": "https://mcp.context7.com/mcp"
+    }
+  },
+  "skills": {
+    "external_dirs": [
+      "~/.agents/skills"
+    ],
+    "disabled": []
+  },
+  "tools": {
+    "tool_search": {
+      "enabled": "auto"
+    }
+  }
+}

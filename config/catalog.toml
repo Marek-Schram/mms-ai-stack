@@ -1,0 +1,58 @@
+# Every MCP server and CLI this stack uses, in one place.
+# Skills are listed from skills/*/SKILL.md. Agents (config/agents.toml) may use only what is here.
+# INDEX.md shows which agent uses each one. Add an entry here before an agent can use it.
+#
+# MCP fields: purpose, cost, risk, then the Hermes mcp_servers keys
+# (command/args/env or url/headers, lazy, idle_timeout_seconds, tools.include/exclude).
+
+[mcp.aistack]
+purpose = "Search the second brain, save notes, pick a lane, show plan usage"
+cost = "free, runs on your machine"
+risk = "low: private note text never leaves through it"
+command = "aistack"
+args = ["mcp"]            # `--src hermes-<agent>` is added per agent
+timeout = 120
+
+[mcp.context7]
+purpose = "Current library and framework docs for code work"
+cost = "free (rate-limited without a key)"
+risk = "your library names and questions go to Upstash"
+url = "https://mcp.context7.com/mcp"
+
+[mcp.chrome-devtools]
+purpose = "Debug the Repel Chrome add-on: console, network, performance"
+cost = "free"
+risk = "runs an npm package and opens a separate, temporary Chrome"
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@latest", "--isolated", "--no-usage-statistics"]
+idle_timeout_seconds = 900   # free the Chrome after 15 idle minutes (16 GB machines)
+
+[cli.gh]
+purpose = "GitHub: PRs, issues, CI. Hermes's bundled github skills drive it"
+plan = "free"
+note = "GitHub's hosted MCP needs your own OAuth app in Hermes, so gh is the GitHub path"
+
+[cli.claude]
+purpose = "Claude Code lane for hard code jobs (aistack run picks it)"
+plan = "Claude Pro"
+note = "allowed only as the unmodified claude CLI with your own login; never through a proxy"
+
+[cli.codex]
+purpose = "Codex lane for code jobs"
+plan = "ChatGPT Plus"
+note = "same allowance as Hermes's own ChatGPT sign-in"
+
+[cli.agy]
+purpose = "Antigravity lane (agy -p) for long reads and second opinions"
+plan = "Google AI Pro"
+note = "headless agy -p is allowed; its login in other software is not"
+
+[cli.rg]
+purpose = "Fast code search"
+plan = "free"
+note = "brew install ripgrep"
+
+[cli.llama-server]
+purpose = "Local model server for private jobs (Mac mini)"
+plan = "free, local"
+note = "Hermes Desktop can install llama.cpp itself: Settings, Providers, Local Models"

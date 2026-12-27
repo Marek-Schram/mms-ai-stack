@@ -10,26 +10,17 @@ aistack setup mcp --harness hermes      # one
 ```
 Proof: `tests/test_mcp.py` runs the real server process. The official MCP Python SDK client (v2.4.0) also connected and called every tool on Dec 22.
 
-## 2. External servers worth adding (config only)
-Ranked by daily use for you. Add only what you will use.
+## 2. External servers (checked 2026-12-27)
+They live in `config/catalog.toml`. Each project agent turns on only the ones it needs (`config/agents.toml`, at most 3). `INDEX.md` shows who uses what.
 
-| # | Server | Gives you | Setup | Risk |
-|---|---|---|---|---|
-| 1 | [GitHub MCP](https://github.com/github/github-mcp-server), read-only | Repel and mms-ai-stack PRs, issues and CI from any harness | 5 min, GitHub sign-in | Use the `/readonly` URL so no agent can merge or delete |
-| 2 | [Context7](https://github.com/upstash/context7) | Current library docs for code jobs, fewer wrong APIs | 2 min, free key | Your library names and questions go to Upstash |
-| 3 | [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) | Debug the Repel Chrome add-on: console, network, traces | 5 min, Node | Add `--no-usage-statistics`; opens a Chrome |
+| Server | Gives you | Used by | Risk |
+|---|---|---|---|
+| Context7 | Current library docs for code work | repel, stack | Your library names and questions go to Upstash |
+| Chrome DevTools MCP | Debug the Repel add-on: console, network, traces | repel | Runs an npm package. Opens a separate temporary Chrome (`--isolated`) |
 
-Hermes config (`~/.hermes/config.yaml`):
-```yaml
-mcp_servers:
-  github:
-    url: "https://api.githubcopilot.com/mcp/readonly"
-    auth: oauth
-  context7:
-    url: "https://mcp.context7.com/mcp"
-    headers:
-      Authorization: "Bearer ${CONTEXT7_API_KEY}"   # key in ~/.hermes/.env
-```
+Hermes Tool Search is on by default. It loads an MCP tool's schema only when the agent needs it, so idle servers cost few tokens.
+
+**Correction (Dec 27):** GitHub MCP is out. Hermes's docs say GitHub's hosted MCP needs your own OAuth app in Hermes. Use the `gh` CLI with Hermes's bundled github skills instead. Claude Code and Codex can still use GitHub MCP with their own setup.
 
 ## 3. Looked at and left out
 | Tool | Why not |

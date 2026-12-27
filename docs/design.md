@@ -8,6 +8,9 @@ Hermes Agent is the harness on every machine. `aistack` is a small command tool 
 3. **Route each job to a plan.** Claude Code (Claude Pro), Codex (ChatGPT Plus), Antigravity `agy` (Google AI Pro), or local Qwen. The router picks by job type, privacy and usage left.
 4. **Track usage.** A ledger counts jobs per plan window. Caps start as official estimates and become measured caps the first time a plan says "limit reached".
 
+## One agent per project
+Each project gets its own Hermes agent (Hermes calls them agents; the CLI says `profile`). Each has its own memory, chats and settings, and only the MCP servers and skills it needs. `config/agents.toml` is the one list. `aistack setup agents` writes `agents/<name>/`, a Hermes agent distribution, and `hermes profile install ./agents/<name> --alias` installs it. All agents share your ChatGPT sign-in from the main agent. Hermes Tool Search loads MCP tool schemas only when needed.
+
 ## How a job flows
 1. You type a task in Hermes (main model: ChatGPT Plus through Hermes's own Sign in with ChatGPT).
 2. Hermes runs `aistack context` to load your notes, then `aistack route`.

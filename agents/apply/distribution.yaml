@@ -1,0 +1,8 @@
+{
+  "name": "apply",
+  "version": "1.0.0",
+  "description": "Founder programs, fellowships, job applications and the personal website.",
+  "hermes_requires": ">=1.0.6",
+  "author": "Marek Schram",
+  "env_requires": []
+}

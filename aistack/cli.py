@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, doctor, index_gen, lanes, proxy, setup, trim
+from . import agents, config, doctor, index_gen, lanes, proxy, setup, trim
 from .brain import BrainIndex, add_note, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
@@ -29,7 +29,7 @@ COMMANDS = [
     ("trim", "cut wasted tokens from a prompt and show the saving"),
     ("doctor", "health check for this machine"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
-    ("setup", "print Hermes or MCP config for a harness, or copy the skills into a harness"),
+    ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills into a harness"),
     ("mcp", "run the MCP server (stdio) so any harness can use brain, router and usage tools"),
     ("index", "rewrite INDEX.md from the code (--check for CI)"),
 ]
@@ -230,7 +230,22 @@ def cmd_note(a):
 
 
 def cmd_setup(a):
+    if a.action == "agents":
+        try:
+            changed = agents.build(check=a.check)
+        except agents.AgentError as e:
+            print(f"config/agents.toml has problems:\n{e}")
+            return 1
+        if a.check:
+            print("\n".join(["agents/ is stale: run `aistack setup agents`"] + changed) if changed
+                  else "agents/ up to date")
+            return 1 if changed else 0
+        print("\n".join(f"wrote {c}" for c in changed) or "agents/ already up to date")
+        return 0
     if a.action == "hermes":
+        main = next((x for x in agents.load_agents() if x.default), None)
+        if main:
+            print(agents.default_block(main, agents.load_catalog(), list(agents.skill_info())))
         print(setup.hermes_config_block(config.current_machine()))
         return 0
     if a.action == "mcp":
@@ -337,7 +352,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_note)
 
     s = sub.add_parser("setup", help=helps["setup"])
-    s.add_argument("action", choices=["hermes", "mcp", "skills"])
+    s.add_argument("action", choices=["agents", "hermes", "mcp", "skills"])
+    s.add_argument("--check", action="store_true", help="agents: exit 1 if agents/ is stale (CI)")
     s.add_argument("--harness", choices=list(setup.HARNESSES), help="mcp: one harness (default all)")
     s.add_argument("--target", choices=list(setup.TARGETS), help="skills: one target (default all)")
     s.add_argument("--dest", help="skills: copy into this folder instead (for tests)")

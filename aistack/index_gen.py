@@ -47,6 +47,7 @@ def _module_doc(path: Path) -> str:
 
 
 def render() -> str:
+    from .agents import load_agents, usage_table
     from .cli import COMMANDS  # late import: cli imports this module
 
     files = [f for f in _tracked_files() if f != "INDEX.md"] + ["INDEX.md"]
@@ -62,6 +63,7 @@ def render() -> str:
         f"| Commands | {len(COMMANDS)} |",
         f"| Python modules | {len(modules)} |",
         f"| Skills | {len(skills)} |",
+        f"| Agents (config/agents.toml) | {len(load_agents())} |",
         f"| Tests | {_count_tests()} |",
         f"| Files in git | {len(files)} |",
         "",
@@ -73,6 +75,12 @@ def render() -> str:
     lines += [f"- `aistack/{m.name}`: {_module_doc(m)}" for m in modules if m.name != "__init__.py"]
     lines += ["", "## Skills (copied into Hermes, Claude Code, Codex and Antigravity)", ""]
     lines += [f"- `skills/{s}`" for s in skills]
+    lines += ["", "## Agents (one per project, from `config/agents.toml`)", "",
+              "| Agent | What it does | MCP servers |", "|---|---|---|"]
+    lines += [f"| `{a.name}`{' (default)' if a.default else ''} | {a.description} | {', '.join(a.mcp)} |"
+              for a in load_agents()]
+    lines += ["", "## Every MCP server, CLI and skill, and who uses it", ""]
+    lines += usage_table()
     return "\n".join(lines) + "\n"
 
 

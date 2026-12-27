@@ -25,6 +25,21 @@ hermes doctor
 Check: in Hermes, ask "use brain_search to find my Repel beta status".
 Other harnesses: `aistack setup mcp --harness claude-code` (or `codex`, `agy`). Extra servers: `docs/mcp.md`.
 
+## 2b. One agent per project (every machine with Hermes)
+```bash
+cd ~/mms-ai-stack && git pull
+aistack setup skills          # skills every agent can see, in ~/.agents/skills
+for a in repel stack apply chapter; do hermes profile install ./agents/$a --alias -y; done
+```
+Check: `hermes profile list` shows the 4 agents. `repel mcp test aistack` connects.
+If the test says `aistack` is not found, the app cannot see your shell PATH. Put the full path from `command -v aistack` into `config/catalog.toml` and run `aistack setup agents` again.
+
+Pick each agent's model once (in the app, or `repel model`). New agents share your ChatGPT sign-in from the main agent.
+
+To change an agent's tools later: edit `config/agents.toml`, run `aistack setup agents`, then `hermes profile update repel --force-config`. `--force-config` resets that agent's model pick unless you set `model` in `agents.toml`.
+
+To add a project: copy a block in `config/agents.toml`, change it, run `aistack setup agents`, then `hermes profile install ./agents/<name> --alias`.
+
 ## 3. Plan CLIs (where you want each lane)
 ```bash
 claude        # sign in with Claude Pro (Claude Code)
@@ -34,6 +49,9 @@ agy           # sign in with Google AI Pro, once, interactive
 Check: `aistack doctor -v` shows each lane `ok`.
 
 ## 4. Local model (Mac mini only)
+Easiest (Hermes 1.0.6, not tested by me): Hermes Desktop, Settings, Providers, Local Models, Install runtime, then download a model. In a terminal: `hermes model`, then Local models. Hermes installs llama.cpp and picks the build for your Mac. Use this for Hermes on the Mac mini itself.
+
+To serve the model to the Zenbook over Tailscale, run your own server instead:
 ```bash
 brew install llama.cpp
 export AISTACK_LLAMA_KEY=$(openssl rand -hex 24)   # save it in ~/.hermes/.env too

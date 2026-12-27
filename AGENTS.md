@@ -6,6 +6,7 @@ This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo a
 1. Read `INDEX.md`. It lists every command, module, skill and test count. A script writes it.
 2. Read `docs/design.md` (1 page) for how the parts fit.
 3. Read `docs/terms.md` before you touch lanes, the proxy or logins. Read `docs/mcp.md` before you add an MCP server or tool.
+4. To add a project: add a block to `config/agents.toml` (and any new server to `config/catalog.toml`), then run `aistack setup agents`. Use Hermes's own agents and distributions. Do not write code for what Hermes already does.
 
 ## Hard rules
 1. Standard library only. Python 3.11+. No new dependencies without Marek's yes.
@@ -26,6 +27,9 @@ This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo a
 | `config/lanes.toml` | AI lanes: plan, command, strengths, caps, terms |
 | `config/privacy.toml` | private folders and secret patterns |
 | `config/machines/*.toml` | one file per machine: brain path, endpoints over Tailscale |
+| `config/catalog.toml` | every MCP server and CLI: purpose, cost, risk, Hermes config |
+| `config/agents.toml` | one Hermes agent per project: its MCP servers (max 3), CLIs, skills, instructions |
+| `agents/<name>/` | written by `aistack setup agents`; never edit by hand. CI fails if it is stale |
 | `skills/` | skills, copied into each harness as `aistack-<name>` by `aistack setup skills` |
 | `proxy/` | CLIProxyAPI notes; the config itself is written by `aistack proxy config` |
 | `tests/` | unit tests (fixture brain) and real-data tests |
