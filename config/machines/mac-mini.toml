@@ -1,11 +1,11 @@
-# Mac mini (M1, 16 GB). Runs the local model and, for now, CLIProxyAPI.
-# Set `hostnames` to the output of `hostname -s` on this machine.
+# Mac mini (M1, 16 GB, macOS). T3 Code host. Runs the local model for the tailnet.
+# Tailscale name: mac-mini. Set `hostnames` to the output of `hostname -s` too.
 hostnames = ["mac-mini", "marek-mac-mini"]
 brain_path = "~/second-brain"
-roles = ["harness", "local-model-host", "proxy-host"]
+roles = ["t3-host", "local-model-host"]
 
 [endpoints]
-# llama.cpp server (Qwen3.5 9B). Bind to the Tailscale IP or 0.0.0.0 with --api-key.
+# llama-server (Qwen3.5 9B). Other machines reach it at http://mac-mini:8080/v1.
 local_llm = "http://127.0.0.1:8080/v1"
-# CLIProxyAPI default port is 8317.
+# CLIProxyAPI: off for now (see docs/setup.md, "Leave off for now").
 cliproxy = "http://127.0.0.1:8317/v1"

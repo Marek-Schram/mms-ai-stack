@@ -3,7 +3,7 @@
 ## 1. aistack's own server (built in)
 `aistack mcp` is a stdio MCP server with 5 tools: `brain_search`, `brain_context`, `brain_note`, `route_job`, `plan_usage`. It speaks MCP 2026-07-28 (`server/discover`) and the older `initialize` handshake, so it works in Hermes, Claude Code, Codex and Antigravity. Private note text never leaves through it.
 
-Print the setup line for each harness:
+Print the setup line for each harness (`t3code` prints T3 Code's settings, per-project servers and Hermes ACP commands):
 ```bash
 aistack setup mcp                       # all 4
 aistack setup mcp --harness hermes      # one

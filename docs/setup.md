@@ -1,83 +1,75 @@
-# Setup (about 30 minutes per machine)
+# Setup (T3 Code is the one screen)
 
-Do the Mac mini first. Each step ends with a check.
+T3 Code runs on the Mac mini, Zenbook and Surface Pro 4. Tailscale joins them with the server.
+Each machine has one paste prompt in `docs/machines/`. Paste it into a T3 Code thread on that machine.
+Its agent does the steps below and reports each check. You do the sign-ins and anything with `sudo`.
 
-## 1. Get the repo and your brain (every machine)
+## Turn on first, leave off for now
+| Order | Part | Why |
+|---|---|---|
+| 1 | `aistack` MCP server in T3 Code | Every agent (Claude, Codex, Antigravity, Hermes) searches your second brain and saves notes. |
+| 2 | Nightly backups to the server | Saves the second brain and your Claude Code and Codex logs. The server is free for it. |
+| 3 | Local model on the Mac mini | Private jobs stay on your machines. Skip until you have a private job. |
+| 4 | Hermes agents in T3 Code | Optional. One lean agent per project with its own memory. T3 Code works without them. |
+| Off | CLIProxyAPI | T3 Code signs in to each plan itself. A proxy adds a part that can break, and plan logins must never go through it (`terms.md`). Turn it on only to share API keys. |
+| Off | `aistack usage report` | T3 Code's Usage, Limits page reads the real plan meters for Codex, Claude and Antigravity. |
+| Off | Chrome DevTools MCP | Repel project only, when you debug the add-on. It opens a Chrome. |
+
+## 1. Repo, brain and skills (each T3 Code machine)
 ```bash
 git clone https://github.com/Marek-Schram/mms-ai-stack.git ~/mms-ai-stack
 git clone https://github.com/Marek-Schram/second-brain.git ~/second-brain   # skip if you have it
-cd ~/mms-ai-stack && scripts/install.sh
+cd ~/mms-ai-stack && scripts/install.sh && aistack setup skills
 ```
-Check: `aistack doctor` prints `status: OK`.
+Check: `aistack doctor` prints `status: OK`. On the Zenbook, do this inside WSL.
 
-If `hostname -s` is not in `config/machines/<machine>.toml`, add it there (and commit), or set `export AISTACK_MACHINE=mac-mini`.
+## 2. MCP servers in T3 Code (each machine)
+`aistack setup mcp --harness t3code` prints three parts:
+1. Servers for every project: merge into `~/.t3/userdata/settings.json`, or add them in Settings, Tools.
+2. Servers for one project (Context7 and Chrome DevTools for repel-ui): select the project in Settings, Tools, then add them there.
+3. Hermes agents as local ACP commands (step 5).
 
-## 2. Hermes (every machine)
+Check: in a new thread, ask "use brain_search to find my Repel beta status". It names `projects/repel.md`.
+If T3 Code says `aistack` is not found, put the full path from `command -v aistack` in `config/catalog.toml`.
+
+## 3. Plan sign-ins (your step, each machine)
+Settings, Providers: sign in to Claude (Claude Pro), Codex (ChatGPT Plus) and Antigravity (Google AI Pro).
+Check: Usage, Limits shows all three plans.
+
+## 4. Tailscale and the Zenbook's WSL
+Tailscale names: `mac-mini`, `zenbook`, `surface`, `server`. On the Zenbook, Tailscale runs on Windows.
+Add this to `%UserProfile%\.wslconfig`, then run `wsl --shutdown` in PowerShell:
+```ini
+[wsl2]
+networkingMode=mirrored
+```
+Check (inside WSL): `curl -s http://mac-mini:8080/health` answers once the local model runs (step 6).
+
+## 5. Hermes agents (optional)
 ```bash
-curl -fsSL https://hermesagent.com/install.sh | bash      # installer from the Hermes quickstart (hermes-agent.nousresearch.com points here)
-hermes model          # pick "ChatGPT or Codex Subscription", sign in with your Plus account
-aistack setup skills                 # copies the skills into Hermes, Claude Code and ~/.agents (Codex, Antigravity)
-aistack setup mcp --harness hermes   # paste the printed block into ~/.hermes/config.yaml
-aistack setup hermes                 # local Qwen block, only if you want it as default
-hermes skills install official/autonomous-ai-agents/antigravity-cli
-hermes doctor
+curl -fsSL https://hermesagent.com/install.sh | bash
+hermes model        # your step: pick "ChatGPT or Codex Subscription"
+cd ~/mms-ai-stack && for a in repel stack apply chapter; do hermes profile install ./agents/$a --alias -y; done
 ```
-Check: in Hermes, ask "use brain_search to find my Repel beta status".
-Other harnesses: `aistack setup mcp --harness claude-code` (or `codex`, `agy`). Extra servers: `docs/mcp.md`.
+Then in T3 Code: Settings, Providers, Add provider, Set up manually, Run a local command. Command `hermes`, arguments `-p`, `repel`, `acp` (one per row). Repeat per agent. Turn each one on only in its project.
+Check: `hermes profile list` shows 4 agents, and a T3 Code thread on "Hermes Repel" answers.
+To change an agent's tools: edit `config/agents.toml`, run `aistack setup agents`, then `hermes profile update <name> --force-config`.
 
-## 2b. One agent per project (every machine with Hermes)
-```bash
-cd ~/mms-ai-stack && git pull
-aistack setup skills          # skills every agent can see, in ~/.agents/skills
-for a in repel stack apply chapter; do hermes profile install ./agents/$a --alias -y; done
-```
-Check: `hermes profile list` shows the 4 agents. `repel mcp test aistack` connects.
-If the test says `aistack` is not found, the app cannot see your shell PATH. Put the full path from `command -v aistack` into `config/catalog.toml` and run `aistack setup agents` again.
-
-Pick each agent's model once (in the app, or `repel model`). New agents share your ChatGPT sign-in from the main agent.
-
-To change an agent's tools later: edit `config/agents.toml`, run `aistack setup agents`, then `hermes profile update repel --force-config`. `--force-config` resets that agent's model pick unless you set `model` in `agents.toml`.
-
-To add a project: copy a block in `config/agents.toml`, change it, run `aistack setup agents`, then `hermes profile install ./agents/<name> --alias`.
-
-## 3. Plan CLIs (where you want each lane)
-```bash
-claude        # sign in with Claude Pro (Claude Code)
-codex         # sign in with ChatGPT
-agy           # sign in with Google AI Pro, once, interactive
-```
-Check: `aistack doctor -v` shows each lane `ok`.
-
-## 4. Local model (Mac mini only)
-Easiest (Hermes 1.0.6, not tested by me): Hermes Desktop, Settings, Providers, Local Models, Install runtime, then download a model. In a terminal: `hermes model`, then Local models. Hermes installs llama.cpp and picks the build for your Mac. Use this for Hermes on the Mac mini itself.
-
-To serve the model to the Zenbook over Tailscale, run your own server instead:
+## 6. Local model (Mac mini)
 ```bash
 brew install llama.cpp
-export AISTACK_LLAMA_KEY=$(openssl rand -hex 24)   # save it in ~/.hermes/.env too
-llama-server -hf <your Qwen3.5 9B GGUF repo> -c 65536 --host 0.0.0.0 --port 8080 --api-key "$AISTACK_LLAMA_KEY"
+llama-server -hf <your Qwen3.5 9B GGUF repo> -c 65536 --host "$(tailscale ip -4)" --port 8080 --api-key "$AISTACK_LLAMA_KEY"
 ```
-Hermes needs at least 64K context (`-c 65536`). Keep `--api-key` set: newer llama.cpp refuses non-local `--host` with tools when it is missing (Gemini's note, not checked). Bind to the Mac mini's Tailscale IP (`tailscale ip -4`) to keep it off your home network. Set the Mac mini to never sleep, or private jobs wait.
+Put `AISTACK_LLAMA_KEY` in `~/.hermes/.env` too. Binding to the Tailscale IP keeps it off your home Wi-Fi.
+Check: `curl -s http://mac-mini:8080/health` from the Surface answers `{"status":"ok"}`.
 
-## 5. CLIProxyAPI (Mac mini now, server later)
+## 7. Backups (server, then each machine)
+Server steps: `docs/machines/server.md`. Then each machine adds one nightly cron line:
 ```bash
-brew install cliproxyapi
-export AISTACK_PROXY_KEY=$(openssl rand -hex 24)   # also put in ~/.hermes/.env on every machine
-aistack proxy config --out ~/.cli-proxy-api/config.yaml
-cliproxyapi --help   # find the flag that loads a config file, then start it with ~/.cli-proxy-api/config.yaml
+30 2 * * * ~/mms-ai-stack/scripts/backup.sh logs >> ~/.aistack-backup.log 2>&1
 ```
-Do not run any CLIProxyAPI login command for Claude, Gemini or Antigravity. See `docs/terms.md`.
-Check: `aistack proxy check` prints `no plan logins found`.
+It copies Claude Code and Codex logs to `server:backups/<machine>/`. It never deletes files.
+Check: `scripts/backup.sh logs` prints `copied ...`, and the server shows the folder.
 
-## 6. Report plan meters (once a day, or when a lane looks full)
-```bash
-aistack usage report codex --percent 40 --hours-left 3        # from `codex` /status
-aistack usage report claude-code --percent 20 --hours-left 4  # from `claude` /usage
-aistack usage report gemini-agy --percent 50 --hours-left 40  # from gemini.google.com/usage
-```
-
-## 7. Smoke test (every machine)
-```bash
-scripts/smoke.sh
-```
-It runs the tests on your real brain, a real search, a privacy check, a route, and a real call to each lane that is up. It writes `smoke-report.txt` (not committed). Send me that file.
+## 8. Smoke test (each machine)
+`scripts/smoke.sh` writes `smoke-report.txt`. Send me that file.

@@ -25,6 +25,7 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,20}$")
 HERMES_REQUIRES = ">=1.0.6"
 MCP_KEYS = ("command", "args", "env", "url", "headers", "timeout", "lazy",
             "idle_timeout_seconds", "tools")
+T3_KEYS = ("command", "args", "env", "url", "headers")  # T3 Code's mcpServers fields
 
 COMMON_SOUL = """
 Rules for every agent:
@@ -51,6 +52,7 @@ class Agent:
     soul: str
     default: bool = False
     model: dict = field(default_factory=dict)
+    t3_project: str = ""
 
 
 def load_catalog(config_dir: Path | None = None) -> dict:
@@ -76,7 +78,8 @@ def load_agents(config_dir: Path | None = None, skills_dir: Path | None = None) 
         a = Agent(name=name, title=raw.get("title", name), description=raw.get("description", ""),
                   mcp=list(raw.get("mcp", [])), clis=list(raw.get("clis", [])),
                   skills=list(raw.get("skills", [])), soul=raw.get("soul", "").strip(),
-                  default=bool(raw.get("default", False)), model=dict(raw.get("model", {})))
+                  default=bool(raw.get("default", False)), model=dict(raw.get("model", {})),
+                  t3_project=raw.get("t3_project", ""))
         if not NAME_RE.match(name):
             errors.append(f"{name}: name must be lowercase letters, digits or -, 2-21 chars")
         if not a.description:
@@ -188,6 +191,34 @@ def build(out_dir: Path | None = None, check: bool = False, config_dir: Path | N
         for extra in sorted(p for p in out.iterdir() if p.is_dir() and p.name not in wanted):
             changed.append(f"{extra.relative_to(out.parent)} (not in agents.toml: delete it)")
     return changed
+
+
+def t3code_block(config_dir: Path | None = None, skills_dir: Path | None = None) -> str:
+    """Steps and JSON for T3 Code: shared MCP servers, per-project servers, Hermes agents as ACP."""
+    agents = load_agents(config_dir, skills_dir)
+    catalog = load_catalog(config_dir)
+    shared = sorted(set.intersection(*(set(a.mcp) for a in agents))) if agents else []
+
+    def entry(name: str, src: str) -> dict:
+        e = {k: v for k, v in catalog["mcp"][name].items() if k in T3_KEYS}
+        if name == "aistack":
+            e["args"] = list(e.get("args", [])) + ["--src", src]
+        return e
+    env = {"mcpServers": {n: entry(n, "t3code") for n in shared}}
+    out = ["# 1. Every project: merge into ~/.t3/userdata/settings.json (or Settings -> Tools -> Add).",
+           json.dumps(env, indent=2), "",
+           "# 2. One project only: select the project in Settings -> Tools, then add:"]
+    for a in agents:
+        extra = [n for n in a.mcp if n not in shared]
+        if a.t3_project and extra:
+            out.append(f"#   {a.t3_project}: " + json.dumps({n: entry(n, "t3code") for n in extra}))
+    out += ["", "# 3. Hermes agents (optional): Settings -> Providers -> Add provider -> Set up manually",
+            "#    -> Run a local command. Command: hermes. Arguments, one per row:"]
+    for a in agents:
+        args = "`acp`" if a.default else f"`-p`, `{a.name}`, `acp`"
+        where = f" (turn on for project {a.t3_project})" if a.t3_project else ""
+        out.append(f"#   Hermes {a.title}: {args}{where}")
+    return "\n".join(out) + "\n"
 
 
 def usage_table(config_dir: Path | None = None, skills_dir: Path | None = None) -> list[str]:

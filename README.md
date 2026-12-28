@@ -1,6 +1,6 @@
 # mms-ai-stack
 
-My personal system for working with AI. Hermes Agent is the harness. This repo adds:
+My personal system for working with AI. T3 Code is the one screen, and Hermes agents are optional inside it. This repo adds:
 
 - **Second-brain search** shared by every AI (`aistack search`, `aistack context`)
 - **Privacy rules**: private notes stay on the local model, secrets go nowhere (`aistack privacy`)
@@ -10,6 +10,7 @@ My personal system for working with AI. Hermes Agent is the harness. This repo a
 - **CLIProxyAPI config** with only routes the provider terms allow (`aistack proxy`)
 - **An MCP server** so Hermes, Claude Code, Codex and Antigravity share the same brain and router (`aistack mcp`, see [docs/mcp.md](docs/mcp.md))
 - **Shared skills** copied into every harness (`aistack setup skills`)
+- **T3 Code as the one screen** on 3 machines, with a paste prompt per machine (`docs/machines/`) and nightly backups to the server (`scripts/backup.sh`)
 - **One Hermes agent per project** (Repel, AI stack, applications, chapter), each with only the tools it needs (`config/agents.toml`, `aistack setup agents`)
 - **Brain notes**: any AI saves a tagged fact to your second brain (`aistack note`)
 

@@ -1,9 +1,11 @@
-# Asus Zenbook 14 (Windows + WSL2). Runs Hermes. Uses the Mac mini model over Tailscale.
+# Asus Zenbook 14 (Windows 11, agents run in WSL2). T3 Code host.
+# Tailscale runs on Windows, not inside WSL. WSL reaches the tailnet through
+# mirrored networking (networkingMode=mirrored in %UserProfile%\.wslconfig).
+# Tailscale name: zenbook.
 hostnames = ["zenbook", "marek-zenbook"]
 brain_path = "~/second-brain"
-roles = ["harness", "coach-capture"]
+roles = ["t3-host", "coach-capture"]
 
 [endpoints]
-# Tailscale MagicDNS name of the Mac mini. Check with `tailscale status`.
 local_llm = "http://mac-mini:8080/v1"
 cliproxy = "http://mac-mini:8317/v1"

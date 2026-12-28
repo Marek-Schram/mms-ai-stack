@@ -1,0 +1,9 @@
+# Surface Pro 4 (Ubuntu). T3 Code host, light work. Uses the Mac mini model over Tailscale.
+# Tailscale name: surface.
+hostnames = ["surface", "marek-surface"]
+brain_path = "~/second-brain"
+roles = ["t3-host"]
+
+[endpoints]
+local_llm = "http://mac-mini:8080/v1"
+cliproxy = "http://mac-mini:8317/v1"

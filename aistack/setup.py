@@ -24,7 +24,7 @@ TARGETS = {
     "claude": Path("~/.claude/skills"),
     "agents": Path("~/.agents/skills"),
 }
-HARNESSES = ("hermes", "claude-code", "codex", "agy")
+HARNESSES = ("hermes", "claude-code", "codex", "agy", "t3code")
 
 
 def hermes_config_block(machine: config.Machine | None) -> str:
@@ -64,6 +64,9 @@ args = ["mcp", "--src", "codex"]
         return """# Add to Antigravity's mcp_config.json (path: see `agy --help` or the Antigravity MCP docs).
 {"mcpServers": {"aistack": {"command": "aistack", "args": ["mcp", "--src", "agy"]}}}
 """
+    if harness == "t3code":
+        from .agents import t3code_block
+        return t3code_block()
     raise ValueError(f"unknown harness {harness}; pick one of {', '.join(HARNESSES)}")
 
 

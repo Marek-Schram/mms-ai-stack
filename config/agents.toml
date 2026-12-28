@@ -5,6 +5,7 @@
 # schemas only when needed, but every server still starts and costs a little.
 # mcp, clis: names from config/catalog.toml. skills: folder names in skills/.
 # model is optional: leave it out and pick a model in the app once.
+# t3_project is the repo's project name in T3 Code, for project-only MCP servers.
 #
 # To add a project: copy a block, change it, run `aistack setup agents`.
 
@@ -21,6 +22,7 @@ You are Marek's main assistant. Route big jobs to the project agents or to a lan
 
 [agents.repel]
 title = "Repel"
+t3_project = "repel-ui"
 description = "Builds and tests Repel: Android, Windows, Chrome add-on, Mac, Linux."
 mcp = ["aistack", "context7", "chrome-devtools"]
 clis = ["gh", "claude", "codex", "rg"]
@@ -35,6 +37,7 @@ Work on a branch. Never push to main or merge without Marek's yes.
 
 [agents.stack]
 title = "AI stack"
+t3_project = "mms-ai-stack"
 description = "Maintains mms-ai-stack, the lanes, MCP servers and local models."
 mcp = ["aistack", "context7"]
 clis = ["gh", "claude", "codex", "agy", "rg", "llama-server"]

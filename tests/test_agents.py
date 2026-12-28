@@ -73,6 +73,21 @@ class RealConfigTests(unittest.TestCase):
         self.assertIn('args: ["mcp", "--src", "hermes-main"]', block)
 
 
+class T3CodeBlockTests(unittest.TestCase):
+    def test_block_has_shared_json_and_project_extras(self):
+        block = agents.t3code_block()
+        start = block.index("{")
+        end = block.index("\n}\n") + 2
+        shared = json.loads(block[start:end])["mcpServers"]
+        self.assertEqual(list(shared), ["aistack"])  # every agent uses it, so every project gets it
+        self.assertEqual(shared["aistack"]["args"], ["mcp", "--src", "t3code"])
+        self.assertNotIn("timeout", shared["aistack"])  # Hermes-only keys stay out of T3 Code
+        repel = next(line for line in block.splitlines() if line.startswith("#   repel-ui:"))
+        extras = json.loads(repel.split(":", 1)[1])
+        self.assertEqual(sorted(extras), ["chrome-devtools", "context7"])
+        self.assertIn("Hermes Repel: `-p`, `repel`, `acp`", block)
+
+
 class AgentMcpStartsTests(TempDataTest):
     """Start each agent's aistack server with the exact args from its config.yaml."""
 

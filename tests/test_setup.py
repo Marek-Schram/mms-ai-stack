@@ -36,7 +36,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_machines_load_and_have_endpoints(self):
         names = {m.name for m in config.list_machines()}
-        self.assertEqual(names, {"mac-mini", "zenbook", "server"})
+        self.assertEqual(names, {"mac-mini", "zenbook", "surface", "server"})
         for m in config.list_machines():
             self.assertIn("local_llm", m.endpoints)
             self.assertIn("cliproxy", m.endpoints)

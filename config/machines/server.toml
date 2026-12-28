@@ -1,9 +1,12 @@
-# Future always-on server on Tailscale. Move CLIProxyAPI here when it exists,
-# then point the other machines' `cliproxy` endpoint at "http://server:8317/v1".
+# Older computer on Ubuntu Server, always on. Tailscale name: server.
+# Job: nightly backups (second brain + Claude Code and Codex logs) in ~/backups.
+# It may already run Docker and Jellyfin. aistack never touches them: it only
+# uses ~/mms-ai-stack, ~/second-brain and ~/backups. Not a T3 Code host
+# (free T3 Connect links 3 hosts, and the other 3 machines use them).
 hostnames = ["server", "marek-server"]
 brain_path = "~/second-brain"
-roles = ["harness", "proxy-host-later"]
+roles = ["backup-host"]
 
 [endpoints]
 local_llm = "http://mac-mini:8080/v1"
-cliproxy = "http://127.0.0.1:8317/v1"
+cliproxy = "http://mac-mini:8317/v1"
