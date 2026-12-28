@@ -9,6 +9,7 @@ Its agent does the steps below and reports each check. You do the sign-ins and a
 |---|---|---|
 | 1 | `aistack` MCP server in T3 Code | Every agent (Claude, Codex, Antigravity, Hermes) searches your second brain and saves notes. |
 | 2 | Nightly backups to the server | Saves the second brain and your Claude Code and Codex logs. The server is free for it. |
+| 2b | Pi-hole and an always-on T3 Code host on the server | Steps in `docs/machines/server.md`. Check the server's ports and hardware first. |
 | 3 | Local model on the Mac mini | Private jobs stay on your machines. Skip until you have a private job. |
 | 4 | Hermes agents in T3 Code | Optional. One lean agent per project with its own memory. T3 Code works without them. |
 | Off | CLIProxyAPI | T3 Code signs in to each plan itself. A proxy adds a part that can break, and plan logins must never go through it (`terms.md`). Turn it on only to share API keys. |

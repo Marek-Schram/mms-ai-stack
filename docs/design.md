@@ -23,7 +23,7 @@ Each project gets its own Hermes agent (Hermes calls them agents; the CLI says `
 | Mac mini (macOS) | T3 Code, llama.cpp (Qwen3.5 9B) | itself |
 | Zenbook (Windows, agents in WSL2) | T3 Code, screen coach later | Mac mini model over Tailscale |
 | Surface Pro 4 (Ubuntu) | T3 Code | Mac mini model over Tailscale |
-| Server (Ubuntu Server) | nightly backups (`scripts/backup.sh`) | receives logs from the other 3 |
+| Server (Ubuntu Server) | nightly backups (`scripts/backup.sh`), Pi-hole, T3 Code if strong enough | receives logs from the other 3 |
 
 T3 Code is the one screen. Its agents (Claude Code, Codex, Antigravity, optional Hermes agents) all get the `aistack` MCP server. Each machine has a file in `config/machines/` and a paste prompt in `docs/machines/`.
 

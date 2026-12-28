@@ -1,11 +1,12 @@
 # Older computer on Ubuntu Server, always on. Tailscale name: server.
-# Job: nightly backups (second brain + Claude Code and Codex logs) in ~/backups.
+# Jobs: nightly backups (second brain + Claude Code and Codex logs) in ~/backups,
+# Pi-hole for the tailnet, and an always-on T3 Code host if the hardware allows.
 # It may already run Docker and Jellyfin. aistack never touches them: it only
-# uses ~/mms-ai-stack, ~/second-brain and ~/backups. Not a T3 Code host
-# (free T3 Connect links 3 hosts, and the other 3 machines use them).
+# uses ~/mms-ai-stack, ~/second-brain and ~/backups. As a T3 Code host it pairs
+# over Tailscale (`t3 up --lan`), because free T3 Connect links only 3 hosts.
 hostnames = ["server", "marek-server"]
 brain_path = "~/second-brain"
-roles = ["backup-host"]
+roles = ["backup-host", "dns", "t3-host-if-strong-enough"]
 
 [endpoints]
 local_llm = "http://mac-mini:8080/v1"
