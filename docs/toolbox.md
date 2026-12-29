@@ -18,7 +18,7 @@ Paste this into a new T3 Code thread. On the Zenbook, pick your WSL system in Se
 
 ```text
 Set up and review my AI tools on this computer. Repo: https://github.com/Marek-Schram/mms-ai-stack.
-1. Clone it into ~/mms-ai-stack if it is missing, then `git pull`, `scripts/install.sh` and `aistack setup skills`.
+1. Clone it into ~/mms-ai-stack if it is missing, then `git pull`, `scripts/install.sh` and `aistack setup skills`. If install.sh stops with a fix line (old Python or no venv module), show me that line and stop. Never use --break-system-packages.
 2. If `aistack doctor --tools` shows aistack as missing, do docs/setup.md step 2 (merge part 1 into ~/.t3/userdata/settings.json, keep every other key).
 3. Run `aistack doctor --tools`. Follow skills/manage-tools/SKILL.md: explain each row in one line, then give me one proposal for this computer.
 4. Change nothing more until I say yes. After my yes, apply it as the skill says, restart the agent session, and show the new table.

@@ -23,6 +23,7 @@ git clone https://github.com/Marek-Schram/second-brain.git ~/second-brain   # sk
 cd ~/mms-ai-stack && scripts/install.sh && aistack setup skills
 ```
 Check: `aistack doctor` prints `status: OK`. On the Zenbook, do this inside WSL.
+`install.sh` needs Python 3.11 or newer. If pip refuses a user install (Ubuntu, WSL, Homebrew), it uses a venv at `~/.venvs/aistack` and links `aistack` into `~/.local/bin`. If Python is too old, it prints the fix and stops.
 
 ## 2. MCP servers in T3 Code (each machine)
 `aistack setup mcp --harness t3code` prints three parts:
