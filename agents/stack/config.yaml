@@ -17,7 +17,9 @@
     "external_dirs": [
       "~/.agents/skills"
     ],
-    "disabled": []
+    "disabled": [
+      "aistack-app-map"
+    ]
   },
   "tools": {
     "tool_search": {

@@ -35,6 +35,7 @@ This repo is Marek's personal AI stack. Hermes Agent is the harness. This repo a
 | `tests/` | unit tests (fixture brain) and real-data tests |
 | `scripts/` | `test.sh` (all tests), `smoke.sh` (one-command check on a real machine), `install.sh`, `backup.sh` (nightly, never deletes data) |
 | `docs/` | design, setup steps, terms, coach (later) |
+| `docs/toolbox.md` | the 4 tool kinds, the review prompt, upkeep. `aistack doctor --tools` is the read-only inventory |
 | `docs/machines/` | one paste prompt per machine for T3 Code; tests check each names real commands and steps |
 
 ## Style

@@ -72,5 +72,8 @@ Server steps: `docs/machines/server.md`. Then each machine adds one nightly cron
 It copies Claude Code and Codex logs to `server:backups/<machine>/`. It never deletes files.
 Check: `scripts/backup.sh logs` prints `copied ...`, and the server shows the folder.
 
-## 8. Smoke test (each machine)
+## 8. Tools review (each machine, once a month)
+Paste the prompt in `docs/toolbox.md`. It lists every MCP server, skill, plugin and CLI here and proposes what to keep. It changes nothing without your yes.
+
+## 9. Smoke test (each machine)
 `scripts/smoke.sh` writes `smoke-report.txt`. Send me that file.

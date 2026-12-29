@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import agents, config, doctor, index_gen, lanes, proxy, setup, trim
+from . import agents, config, doctor, index_gen, lanes, proxy, setup, toolbox, trim
 from .brain import BrainIndex, add_note, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
@@ -27,7 +27,7 @@ COMMANDS = [
     ("run", "route and run a job; dry run unless --yes"),
     ("usage", "show jobs per lane against caps; log a job, report a plan's own meter, or calibrate a cap"),
     ("trim", "cut wasted tokens from a prompt and show the saving"),
-    ("doctor", "health check for this machine"),
+    ("doctor", "health check for this machine; --tools lists MCP servers, skills, plugins and CLIs with a plan (read-only)"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
     ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills into a harness"),
     ("mcp", "run the MCP server (stdio) so any harness can use brain, router and usage tools"),
@@ -190,6 +190,9 @@ def cmd_trim(a):
 
 
 def cmd_doctor(a):
+    if a.tools:
+        print(toolbox.report(as_json=a.json))
+        return 0
     checks = doctor.run_checks(include_network=not a.offline)
     print(doctor.summary(checks))
     if a.verbose:
@@ -335,6 +338,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("doctor", help=helps["doctor"])
     s.add_argument("--verbose", "-v", action="store_true")
     s.add_argument("--offline", action="store_true", help="skip network checks")
+    s.add_argument("--tools", action="store_true", help="read-only inventory of MCP servers, skills, plugins, CLIs")
+    s.add_argument("--json", action="store_true", help="with --tools: JSON output")
     s.set_defaults(fn=cmd_doctor)
 
     s = sub.add_parser("proxy", help=helps["proxy"])

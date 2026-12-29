@@ -1,5 +1,6 @@
-# Every MCP server and CLI this stack uses, in one place.
-# Skills are listed from skills/*/SKILL.md. Agents (config/agents.toml) may use only what is here.
+# Every MCP server, CLI, outside skill and plugin this stack uses, in one place.
+# Skills in skills/ are listed from their SKILL.md. Agents (config/agents.toml) may use only what is here.
+# `aistack doctor --tools` compares each machine with this file. Anything not listed shows as "review".
 # INDEX.md shows which agent uses each one. Add an entry here before an agent can use it.
 #
 # MCP fields: purpose, cost, risk, then the Hermes mcp_servers keys
@@ -56,3 +57,12 @@ note = "brew install ripgrep"
 purpose = "Local model server for private jobs (Mac mini)"
 plan = "free, local"
 note = "Hermes Desktop can install llama.cpp itself: Settings, Providers, Local Models"
+
+# Skills that live outside this public repo. Install them from their source.
+[skill.taste-log]
+purpose = "Log each correction Marek makes, and check past ones before a first draft"
+source = "second-brain repo (private): skills/taste-log/install-taste-log.sh"
+
+# Claude Code plugins. Add one here before you keep it on. A plugin can bundle
+# skills, MCP servers, hooks and commands, so check what is inside first.
+[plugin]

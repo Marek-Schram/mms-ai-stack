@@ -7,7 +7,7 @@ from aistack import config, setup
 from aistack.cli import COMMANDS, build_parser
 
 ROOT = config.REPO_ROOT
-DOCS = [ROOT / "docs/setup.md", *sorted((ROOT / "docs/machines").glob("*.md"))]
+DOCS = [ROOT / "docs/setup.md", ROOT / "docs/toolbox.md", *sorted((ROOT / "docs/machines").glob("*.md"))]
 
 
 class DocsTests(unittest.TestCase):

@@ -15,6 +15,9 @@
       "~/.agents/skills"
     ],
     "disabled": [
+      "aistack-app-map",
+      "aistack-lock-lesson",
+      "aistack-manage-tools",
       "aistack-plan-usage",
       "aistack-route-task"
     ]

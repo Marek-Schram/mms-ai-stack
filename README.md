@@ -11,6 +11,7 @@ My personal system for working with AI. T3 Code is the one screen, and Hermes ag
 - **An MCP server** so Hermes, Claude Code, Codex and Antigravity share the same brain and router (`aistack mcp`, see [docs/mcp.md](docs/mcp.md))
 - **Shared skills** copied into every harness (`aistack setup skills`)
 - **T3 Code as the one screen** on 3 machines, with a paste prompt per machine (`docs/machines/`) and nightly backups to the server (`scripts/backup.sh`)
+- **A tools review** that lists every MCP server, skill, plugin and CLI on a computer and proposes what to keep (`aistack doctor --tools`, [docs/toolbox.md](docs/toolbox.md))
 - **One Hermes agent per project** (Repel, AI stack, applications, chapter), each with only the tools it needs (`config/agents.toml`, `aistack setup agents`)
 - **Brain notes**: any AI saves a tagged fact to your second brain (`aistack note`)
 

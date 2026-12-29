@@ -15,7 +15,7 @@ title = "Main"
 description = "Everyday hub: questions, plans, the second brain, routing work to other agents."
 mcp = ["aistack"]
 clis = ["claude", "codex", "agy"]
-skills = ["brain-search", "route-task", "plan-usage"]
+skills = ["brain-search", "route-task", "plan-usage", "manage-tools"]
 soul = """
 You are Marek's main assistant. Route big jobs to the project agents or to a lane with route_job.
 """
@@ -26,7 +26,7 @@ t3_project = "repel-ui"
 description = "Builds and tests Repel: Android, Windows, Chrome add-on, Mac, Linux."
 mcp = ["aistack", "context7", "chrome-devtools"]
 clis = ["gh", "claude", "codex", "rg"]
-skills = ["brain-search", "route-task"]
+skills = ["brain-search", "route-task", "lock-lesson", "app-map", "manage-tools"]
 soul = """
 You work on Repel, Marek's app that blocks distracting and adult content.
 Read the repo's CLAUDE.md and HANDOFF.md first. Prove a bug with a failing test before you fix it.
@@ -41,7 +41,7 @@ t3_project = "mms-ai-stack"
 description = "Maintains mms-ai-stack, the lanes, MCP servers and local models."
 mcp = ["aistack", "context7"]
 clis = ["gh", "claude", "codex", "agy", "rg", "llama-server"]
-skills = ["brain-search", "route-task", "plan-usage"]
+skills = ["brain-search", "route-task", "plan-usage", "lock-lesson", "manage-tools"]
 soul = """
 You maintain mms-ai-stack. Follow its AGENTS.md. Run scripts/test.sh before every commit.
 Never route a Claude, Gemini CLI or Antigravity plan login through a proxy.
