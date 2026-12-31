@@ -9,8 +9,9 @@ Claude builds. Other model families attack. A test decides, not an opinion.
 
 ## 0. Set up
 1. Name the change: repo, base and head. For a pull request: `gh pr view N --json baseRefName,headRefOid`.
-2. Work in a separate worktree at the head commit. Never use a folder where another agent works.
-3. Do not push, comment or merge unless the task says so.
+2. Check that it still merges into base: `git merge-tree --write-tree BASE HEAD`. Report a conflict first.
+3. Work in a separate worktree at the head commit. Never use a folder where another agent works.
+4. Do not push, comment or merge unless the task says so.
 
 ## 1. Tests first
 Run the repo's own tests and type checks for the changed parts. Read CLAUDE.md or AGENTS.md for the commands.
@@ -21,6 +22,7 @@ Write a brief file with: the goal in one sentence, the diff, the full paths of t
 test command. Leave out Claude's reasoning, doubts and the pull request text that argues for the change. Ask for:
 - at most 5 ways the change can fail, each with file, line, input and wrong result
 - one test per claim that fails if the claim is true, in the repo's own test style, saved as a file
+- tests that run the code. A test that only reads source text proves nothing about behavior
 
 Run it with council, in the background, with a run folder you keep:
 `python3 <council>/scripts/ask.py gemini --brief BRIEF --cwd WORKTREE --write auto`
@@ -35,6 +37,7 @@ Copy each test into the worktree and run it.
 | Fails on head and on base | Old bug. Report it. Do not fix it here. |
 | Passes | Claim refuted. Keep the test only if it covers something new. |
 | Does not compile or tests the wrong thing | Repair it once. Then drop the claim. |
+| Only reads source text | Does not decide the claim. Write one that runs the code. |
 
 ## 4. Codex, only for risk and only with usage left
 Risky: sign-in, keys, payments, data loss, sync, permissions, locks, blocking rules, concurrency.

@@ -1,6 +1,6 @@
 # Mac mini (M1, 16 GB, macOS). T3 Code host. Runs the local model for the tailnet.
 # Tailscale name: mac-mini. Set `hostnames` to the output of `hostname -s` too.
-hostnames = ["mac-mini", "marek-mac-mini"]
+hostnames = ["mac-mini", "marek-mac-mini", "Mareks-Mac-mini"]
 brain_path = "~/second-brain"
 roles = ["t3-host", "local-model-host"]
 
