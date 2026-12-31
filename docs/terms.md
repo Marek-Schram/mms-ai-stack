@@ -4,8 +4,8 @@ Rule: build only the routes marked **allowed**. Re-check a source before you cha
 
 | Plan | Route | Status | Source |
 |---|---|---|---|
-| Claude Pro | Your login in the unmodified `claude` CLI, run by you or by Hermes (`claude -p`) | **allowed** | [Claude Code legal](https://code.claude.com/docs/en/legal-and-compliance): "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription" |
-| Claude Pro | Pro/Max OAuth token in CLIProxyAPI, Hermes's Anthropic OAuth, or any other tool | **banned** | Same page: OAuth is for Claude Code and native apps only, and routing plan credentials through other tools is not permitted. Hermes's own docs say Pro cannot use its Anthropic OAuth path. |
+| Claude Max | Your login in the unmodified `claude` CLI, run by you or by Hermes (`claude -p`) | **allowed** | [Claude Code legal](https://code.claude.com/docs/en/legal-and-compliance): "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription" |
+| Claude Max | Pro/Max OAuth token in CLIProxyAPI, Hermes's Anthropic OAuth, or any other tool | **banned** | Same page: OAuth is for Claude Code and native apps only, and routing plan credentials through other tools is not permitted. Hermes's own docs say Pro cannot use its Anthropic OAuth path. |
 | ChatGPT Plus | Hermes "ChatGPT or Codex Subscription" sign-in | **allowed** | [The New Stack, Sept 29, 2026](https://thenewstack.io/sign-in-with-chatgpt/): Hermes Agent is one of 16 launch partners for Sign in with ChatGPT |
 | ChatGPT Plus | Your login in the `codex` CLI (`codex exec`) | **allowed** | OpenAI's own tool |
 | ChatGPT Plus | Codex login inside CLIProxyAPI | **unclear** | CLIProxyAPI is not a listed partner. Not built. Use Hermes's own sign-in instead. |

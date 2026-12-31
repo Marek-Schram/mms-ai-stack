@@ -1,21 +1,21 @@
 # Design (1 page)
 
 ## What it is
-Hermes Agent is the harness on every machine. `aistack` is a small command tool that Hermes calls through 3 skills. It does 4 jobs:
+T3 Code is the one screen on every machine. HQ, one chat in it, manages the projects (`one-place.md`). `aistack` is a small command tool that every agent there can call. It does 4 jobs:
 
 1. **Search the second brain.** SQLite full-text index over `~/second-brain`. One brain, synced through GitHub, the same on every machine.
 2. **Keep private notes local.** Notes in private folders, or marked `private: true`, go only to the local model. Text that looks like a key or card number goes nowhere.
-3. **Route each job to a plan.** Claude Code (Claude Pro), Codex (ChatGPT Plus), Antigravity `agy` (Google AI Pro), or local Qwen. The router picks by job type, privacy and usage left.
+3. **Route each job to a plan.** Claude Code (Claude Max), Codex (ChatGPT Plus), Antigravity `agy` (Google AI Pro), or local Qwen. The router picks by job type, privacy and usage left.
 4. **Track usage.** A ledger counts jobs per plan window. Caps start as official estimates and become measured caps the first time a plan says "limit reached".
 
-## One agent per project
-Each project gets its own Hermes agent (Hermes calls them agents; the CLI says `profile`). Each has its own memory, chats and settings, and only the MCP servers and skills it needs. `config/agents.toml` is the one list. `aistack setup agents` writes `agents/<name>/`, a Hermes agent distribution, and `hermes profile install ./agents/<name> --alias` installs it. All agents share your ChatGPT sign-in from the main agent. Hermes Tool Search loads MCP tool schemas only when needed.
+## Hermes agents (optional)
+T3 Code works without them. If you use Hermes, each project gets its own agent (Hermes calls them agents; the CLI says `profile`). Each has its own memory, chats and settings, and only the MCP servers and skills it needs. `config/agents.toml` is the one list. `aistack setup agents` writes `agents/<name>/`, a Hermes agent distribution, and `hermes profile install ./agents/<name> --alias` installs it. All agents share your ChatGPT sign-in from the main agent. Hermes Tool Search loads MCP tool schemas only when needed.
 
 ## How a job flows
-1. You type a task in Hermes (main model: ChatGPT Plus through Hermes's own Sign in with ChatGPT).
-2. Hermes runs `aistack context` to load your notes, then `aistack route`.
-3. Hermes hands the job to that lane with its own delegation skill (`claude-code`, `codex`, `antigravity-cli`) or the local model.
-4. Hermes runs `aistack usage log <lane>`.
+1. You tell HQ what you want, in T3 Code.
+2. HQ picks the project and the computer, and starts an agent thread, or the swarm workflow for a big job.
+3. The agent builds and tests in its own worktree. The review gate checks it with other model families.
+4. T3 Code wakes HQ. HQ sends the next step, or asks you through "Needs you".
 
 ## Machines (Tailscale)
 | Machine | Runs | Uses |

@@ -15,11 +15,18 @@
       "~/.agents/skills"
     ],
     "disabled": [
+      "aistack-adopt",
       "aistack-app-map",
+      "aistack-code-map",
+      "aistack-hq",
       "aistack-lock-lesson",
       "aistack-manage-tools",
+      "aistack-model-check",
+      "aistack-phone-lab",
       "aistack-plan-usage",
-      "aistack-route-task"
+      "aistack-review-gate",
+      "aistack-route-task",
+      "aistack-tidy"
     ]
   },
   "tools": {

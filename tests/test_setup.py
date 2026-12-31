@@ -97,7 +97,7 @@ class SetupTests(TempDataTest):
                 written = setup.sync_skills(target, self.tmp / target)
                 self.assertEqual(len(written), len(setup.skill_names()))
                 for folder in written:
-                    self.assertTrue(folder.name.startswith("aistack-"))
+                    self.assertTrue(folder.name.startswith("aistack-") or folder.name in setup.PLAIN)
                     self.assertFalse(folder.is_symlink())
                     self.assertIn(f"name: {folder.name}\n", (folder / "SKILL.md").read_text())
 

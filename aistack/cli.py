@@ -29,7 +29,7 @@ COMMANDS = [
     ("trim", "cut wasted tokens from a prompt and show the saving"),
     ("doctor", "health check for this machine; --tools lists MCP servers, skills, plugins and CLIs with a plan (read-only)"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
-    ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills into a harness"),
+    ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills or T3 Code workflows"),
     ("mcp", "run the MCP server (stdio) so any harness can use brain, router and usage tools"),
     ("index", "rewrite INDEX.md from the code (--check for CI)"),
 ]
@@ -255,6 +255,10 @@ def cmd_setup(a):
         for h in ([a.harness] if a.harness else setup.HARNESSES):
             print(f"## {h}\n{setup.mcp_config(h)}")
         return 0
+    if a.action == "workflows":
+        written = setup.sync_workflows(Path(os.path.expanduser(a.dest)) if a.dest else None)
+        print("\n".join(f"wrote {p}" for p in written) or "workflows already up to date")
+        return 0
     targets = [a.target] if a.target else list(setup.TARGETS)
     for t in targets:
         dest = Path(os.path.expanduser(a.dest)) if a.dest else None
@@ -357,7 +361,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_note)
 
     s = sub.add_parser("setup", help=helps["setup"])
-    s.add_argument("action", choices=["agents", "hermes", "mcp", "skills"])
+    s.add_argument("action", choices=["agents", "hermes", "mcp", "skills", "workflows"])
     s.add_argument("--check", action="store_true", help="agents: exit 1 if agents/ is stale (CI)")
     s.add_argument("--harness", choices=list(setup.HARNESSES), help="mcp: one harness (default all)")
     s.add_argument("--target", choices=list(setup.TARGETS), help="skills: one target (default all)")
