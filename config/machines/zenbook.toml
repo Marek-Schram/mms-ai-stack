@@ -2,7 +2,7 @@
 # Tailscale runs on Windows, not inside WSL. WSL reaches the tailnet through
 # mirrored networking (networkingMode=mirrored in %UserProfile%\.wslconfig).
 # Tailscale name: zenbook.
-hostnames = ["zenbook", "marek-zenbook"]
+hostnames = ["zenbook", "marek-zenbook", "marek_zenbook"]
 brain_path = "~/second-brain"
 roles = ["t3-host", "coach-capture"]
 
