@@ -6,13 +6,13 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 |---|---|---|
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
 | Board | One page with your open decisions, then each project: what you asked and what happened. The buttons answer HQ. No AI | http://127.0.0.1:4747 on the Mac mini, `board/`, `scripts/hq_board.py`, `scripts/board_data.py` |
-| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
+| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours. With other news it may add one finished chat a day to learn from, and once a week per project an app map to check (GitHub projects only, judged by file names) | `workflows/hq.ts`, `scripts/hq_watch.py`, `scripts/hq_review.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
-| Swarm | Splits a big job, 2 builders at most per computer, 3 tries, then asks you. Ends with the review gate | `workflows/swarm.ts` |
+| Swarm | Splits a big job. A part can wait for another part and then starts from its work. 2 builders at most per computer, 3 tries, then asks you. A script runs the tests on a fresh copy of the exact commit, so a builder cannot just say they passed. Work on another computer is marked "relayed, not proven". Ends with the review gate | `workflows/swarm.ts`, `scripts/proof.py` |
 | Review gate | Tests, then Gemini attacks, Codex for risky parts, fixes only what a test proves | `skills/review-gate` |
 | Spare queue | Uses weekly Claude usage that would be lost. Off until you say "queue on" | `workflows/spare-queue.ts`, `scripts/spare_queue.py` |
 | Phone lab | Agents install, tap and test on the test phones. One agent per phone | `skills/phone-lab`, `scripts/phone_lock.py` |
-| Keeper | On every computer, every 30 minutes: syncs the second brain, updates this repo and its skills, checks both, and leaves a status for HQ | `workflows/keeper.ts`, `scripts/keeper.py` |
+| Keeper | On every computer, every 30 minutes: syncs the second brain, updates this repo and its skills, checks both, and leaves a status for HQ. Once a week it checks the notes. It also says when a skill or plugin that is not ours changed | `workflows/keeper.ts`, `scripts/keeper.py` |
 | Health | Tells you once when the watcher, sync, update or brain search stops on any computer | `health` in `workflows/hq.ts`, `scripts/health.py` |
 | Server watch | Asks each DNS server a question every 5 minutes, and reads the home server's own check. Tells you once per outage, after 2 misses | `server-watch` in `workflows/hq.ts`, `scripts/server_watch.py` |
 | DNS mirror | Copies Pi-hole's rules to the second DNS server on this Mac every day | `dns-mirror` in `workflows/hq.ts`, `scripts/dns_mirror.py` |
@@ -39,7 +39,10 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 - **Update:** only a clean copy on `main` moves, only forward, and only after the new version passes its own tests in a separate folder. If it does not install, the old version comes back. A bad version is skipped until a newer one comes.
 - **Undo an update:** `python3 ~/mms-ai-stack/scripts/keeper.py rollback`.
 - A skill copy that was edited by hand is left alone and reported.
-- **Status:** one file on the branch `status/<computer>` of your private brain repo. It holds chat titles, free disk space and problems. Nothing goes to this public repo.
+- **Brain check:** once a week, only on the Mac mini, because the local model runs there. It runs `aistack brain check` and then asks the local model which lines may contradict each other. Each week it asks about the next 40 similar pairs, so it can miss some. Note text goes to the local model only. If that is off, the status says "not checked" and it tries again 6 hours later. It changes no note. HQ sees counts only; `aistack brain check --contradictions` on the Mac mini names the files and lines.
+- **Skills and plugins that are not ours:** it keeps a hash of each from the first time it saw it, in its private data folder. When one changes, the status names it with the old and new hash. This notices a change after it happened. It does not stop it, judge it or put it back, and a normal update looks the same as a bad one. It covers the skill folders of Hermes, Claude Code and `~/.agents`, and Claude Code plugins. It does not cover Codex plugins.
+- **Accept a change:** `python3 ~/mms-ai-stack/scripts/keeper.py accept <name>`, or `accept all`, on that computer.
+- **Status:** one file on the branch `status/<computer>` of your private brain repo. It holds chat titles, free disk space, problems, the brain check counts, and names of changed skills and plugins. Nothing goes to this public repo.
 - The Mac mini notices when another computer goes silent. The Surface notices when the Mac mini does.
 
 ## When the queue runs

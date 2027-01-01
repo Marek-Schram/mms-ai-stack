@@ -17,3 +17,14 @@ An agent can test only what it can start and reach. This skill writes that down 
 
 Done when each file was followed once from a clean start. The app does something else than the source says: record it as a
 defect. Do not change the map to hide it.
+
+## Upkeep
+
+Run this before a release, or when HQ says screens changed. Change only `docs/app-map/` and its scripts, never product code.
+
+1. Read the commit in `docs/app-map/checked.json`. Compare each map with what changed in the source since then. No file: compare everything.
+2. Start the app clean and follow every map once, also the ones that look right. Stop what you started.
+3. A wrong map: fix it and follow it again. A broken app: report the defect and leave the map as it is.
+4. End with one result: **clean** (all maps work), **changed** (maps fixed) or **blocked** (say which map and why).
+5. Clean or changed: write `{"commit": "<main commit you checked>", "date": "YYYY-MM-DD", "result": "clean"}` to `checked.json`.
+   Open one pull request with that and any fixes, or update the one still open. Blocked: no pull request, and leave `checked.json` alone.

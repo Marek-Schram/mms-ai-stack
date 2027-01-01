@@ -8,4 +8,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4 # the swarm tests run TypeScript
+        with:
+          node-version: "24"
       - run: scripts/test.sh

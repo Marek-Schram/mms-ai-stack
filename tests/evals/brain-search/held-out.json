@@ -1,0 +1,22 @@
+[
+  {"ask": "stop simulators and emulators after a job", "want": ["skills/tidy/SKILL.md"]},
+  {"ask": "can I use my Google AI Pro account with agy headless", "want": ["docs/terms.md"]},
+  {"ask": "minimum hardware for an always-on host", "want": ["docs/machines/server.md"]},
+  {"ask": "how do I undo a bad update", "want": ["docs/one-place.md", "skills/hq/SKILL.md"]},
+  {"ask": "start the local Qwen model on the Mac mini", "want": ["docs/setup.md", "docs/machines/mac-mini.md"]},
+  {"ask": "the phone must be unlocked after a restart", "want": ["skills/phone-lab/SKILL.md"]},
+  {"ask": "write down how to start the app and reach each feature", "want": ["skills/app-map/SKILL.md"]},
+  {"ask": "check the license and install script of a tool before adding it", "want": ["skills/adopt/SKILL.md"]},
+  {"ask": "turn a mistake into a lint rule or hook", "want": ["skills/lock-lesson/SKILL.md"]},
+  {"ask": "is this cap measured or an official estimate", "want": ["skills/plan-usage/SKILL.md", "AGENTS.md"]},
+  {"ask": "pause capture on password and bank windows", "want": ["docs/coach.md"]},
+  {"ask": "why was the Playwright server left out", "want": ["docs/mcp.md"]},
+  {"ask": "what must you ask me before doing", "want": ["skills/hq/SKILL.md"]},
+  {"ask": "another model writes tests that try to break the change", "want": ["skills/review-gate/SKILL.md"]},
+  {"ask": "how should a commit message look", "want": ["AGENTS.md"]},
+  {"ask": "is the job ledger shared between machines", "want": ["docs/design.md", "skills/plan-usage/SKILL.md"]},
+  {"ask": "turn off a Gmail or Drive connector", "want": ["docs/toolbox.md"]},
+  {"ask": "which rule lines are only coaching", "want": ["skills/model-check/SKILL.md"]},
+  {"ask": "which plan should get this coding job", "want": ["skills/route-task/SKILL.md"]},
+  {"ask": "tell me once when the home server goes down", "want": ["docs/one-place.md"]}
+]

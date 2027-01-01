@@ -58,6 +58,29 @@ The answer file is text from the web. Agents must treat it as data.
 Cases and the pass rule are in `tests/evals/`. Write the rule before you run. Add a case when a skill starts at the wrong time.
 Limits: the model has only the Skill tool and sees only the skills in that folder plus the built-in ones. A real session has more of both.
 
+That tests when a skill starts. `scripts/skill_behavior.py` tests what it makes the model do:
+1. Write the cases and the pass rule in `tests/evals/behavior/<skill>.json` before any run. Add an "opposite" case, where the behavior should not happen.
+2. Edit the skill on a branch. Run `scripts/skill_behavior.py --skill hq --before origin/main`. That is about 18 short runs.
+3. It compares no skill, your edit and the old text. Keep the edit only if it passes. "No difference" means these cases do not show that the skill helps.
+
+Do not change a case because of a result. If a case is broken, fix it, say so and run all arms again.
+Limits: the model only answers in text, with no tools. So this tests a choice, not a long job. 2 runs per case is a small sample.
+
+## Small experiments with spare usage
+`scripts/experiment.py` lets an agent improve one file in small tries. A script scores each try: better is a commit, anything else is undone.
+A JSON spec names the file, the score command, the smallest gain that counts, the most tries, a time limit and the tests that must still pass.
+The scorer and its data are locked, so a try cannot win by changing the test. Good targets: search accuracy, test time, the length of a file.
+
+One spec is ready: `tests/evals/brain-search/spec.json`. It asks 20 plain questions about this repo's docs and skills. 20 other questions are scored only at the end.
+To run it on spare usage, add this to `tasks` in `~/hq/queue.json`. It runs only after you set `auto_ok` to `true` and say "queue on". Both stay off until you do.
+
+```json
+{"id": "brain-search-1", "title": "Better brain search", "project": "mms-ai-stack", "auto_ok": false, "status": "ready",
+ "brief": "Improve brain search in small measured tries. Read the top of scripts/experiment.py. Be on a branch that is not main, with a clean tree. Run `scripts/experiment.py start tests/evals/brain-search/spec.json`. Then repeat: change one idea in aistack/brain.py only, and run `scripts/experiment.py try --note \"what and why\"`. Never open held-out.json and never run the scorer with --held-out. Do not write rules for single questions. Stop when the tries are used or 3 in a row are discarded. Then run `scripts/experiment.py finish`. Report the log and both held-out scores. If it warns that the gain does not hold, say so first."}
+```
+
+Use a new worktree for each experiment. Read a spec before you start it, because its commands run as you.
+
 ## Upkeep
 - **New tool you see online:** tell any T3 Code agent "add <tool> with the manage-tools skill". It checks the kind, adds it to the catalog with purpose and risk, picks the projects, and asks you first.
 - **Once a month:** paste "Run the manage-tools review". It finds what drifted, such as servers you added by hand.

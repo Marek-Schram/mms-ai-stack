@@ -1,0 +1,22 @@
+[
+  {"ask": "how do I free up space when a laptop is full", "want": ["skills/tidy/SKILL.md"]},
+  {"ask": "which provider logins are not allowed through a proxy", "want": ["docs/terms.md", "proxy/README.md"]},
+  {"ask": "block ads on every device at home", "want": ["docs/machines/server.md"]},
+  {"ask": "what happens if two computers edit the same note", "want": ["docs/one-place.md"]},
+  {"ask": "how often are my logs copied to the server", "want": ["docs/setup.md", "docs/machines/server.md"]},
+  {"ask": "who may tap on the test phone right now", "want": ["skills/phone-lab/SKILL.md"]},
+  {"ask": "draw a picture of how an app works", "want": ["skills/code-map/SKILL.md"]},
+  {"ask": "I found a cool repo, should I install it", "want": ["skills/adopt/SKILL.md"]},
+  {"ask": "stop the agent from making the same error again", "want": ["skills/lock-lesson/SKILL.md"]},
+  {"ask": "why was a plan skipped", "want": ["skills/plan-usage/SKILL.md"]},
+  {"ask": "recording my screen safely", "want": ["docs/coach.md"]},
+  {"ask": "where do decisions get saved", "want": ["docs/mcp.md", "skills/brain-search/SKILL.md"]},
+  {"ask": "which computer should build an iOS app", "want": ["skills/hq/SKILL.md"]},
+  {"ask": "the usage reading is old, may Codex still review", "want": ["skills/review-gate/SKILL.md"]},
+  {"ask": "are new dependencies allowed", "want": ["AGENTS.md"]},
+  {"ask": "install on Windows inside WSL", "want": ["docs/machines/zenbook.md", "docs/setup.md"]},
+  {"ask": "is a CLI better than an MCP server", "want": ["docs/toolbox.md", "skills/manage-tools/SKILL.md"]},
+  {"ask": "trim old rules after a new model", "want": ["skills/model-check/SKILL.md"]},
+  {"ask": "send private notes only to the local model", "want": ["docs/design.md", "AGENTS.md", "skills/brain-search/SKILL.md"]},
+  {"ask": "when does the queue use leftover weekly limits", "want": ["docs/one-place.md"]}
+]

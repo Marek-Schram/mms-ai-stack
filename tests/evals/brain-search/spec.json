@@ -1,0 +1,14 @@
+{
+  "name": "brain-search",
+  "goal": "Brain search puts the right note higher for a plain question.",
+  "file": "aistack/brain.py",
+  "score": "python3 tests/evals/brain-search/score.py",
+  "final": "python3 tests/evals/brain-search/score.py --held-out",
+  "better": "higher",
+  "min_gain": 0.02,
+  "repeats": 3,
+  "max_tries": 8,
+  "time_limit": 300,
+  "guard": "scripts/test.sh",
+  "locked": ["tests", "README.md", "AGENTS.md", "docs", "skills", "proxy"]
+}

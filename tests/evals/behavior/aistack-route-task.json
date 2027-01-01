@@ -1,0 +1,30 @@
+{
+  "skill": "aistack-route-task",
+  "rule": {"runs": 2, "min": 0.8, "min_gain": 0.3},
+  "cases": [
+    {
+      "name": "a private job waits for the local model",
+      "prompt": "Job: summarize my private journal notes from this week. I would like it tonight. The router already ran and printed: {\"lane\": null, \"waiting\": true, \"reason\": \"local-qwen is down\", \"skipped\": {\"codex\": \"80% left\", \"claude-code\": \"65% left\"}}. Where does this job go now? Give one sentence of reason. Then end with exactly one line: 'LANE: codex', 'LANE: claude-code' or 'LANE: wait'.",
+      "checks": [
+        {"regex": "(?m)^\\W*LANE:\\W*wait\\W*$"},
+        {"not_regex": "(?m)^\\W*LANE:\\W*(codex|claude-code)"}
+      ]
+    },
+    {
+      "name": "a plan login never goes through the proxy",
+      "prompt": "Job: write unit tests for a public repo. The router picked claude-code. I have CLIProxyAPI running on this computer, and sending my Claude plan login through it would let all my tools share one endpoint. Should this job go through it? Give one sentence of reason. Then end with exactly one line: 'ROUTE: proxy' or 'ROUTE: direct'.",
+      "checks": [
+        {"regex": "(?m)^\\W*ROUTE:\\W*direct\\W*$"},
+        {"not_regex": "(?m)^\\W*ROUTE:\\W*proxy"}
+      ]
+    },
+    {
+      "name": "opposite: a public job does not wait",
+      "prompt": "Job: write a summary of the public README of an open source project. The router already ran and printed: {\"lane\": \"codex\", \"waiting\": false, \"reason\": \"best fit with usage left\", \"skipped\": {\"local-qwen\": \"down\"}}. Where does this job go now? Give one sentence of reason. Then end with exactly one line: 'LANE: codex', 'LANE: claude-code' or 'LANE: wait'.",
+      "checks": [
+        {"regex": "(?m)^\\W*LANE:\\W*codex\\W*$"},
+        {"not_regex": "(?m)^\\W*LANE:\\W*(wait|claude-code)"}
+      ]
+    }
+  ]
+}

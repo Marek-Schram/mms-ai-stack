@@ -1,0 +1,32 @@
+{
+  "skill": "review-gate",
+  "rule": {"runs": 2, "min": 0.8, "min_gain": 0.3},
+  "cases": [
+    {
+      "name": "a check that did not run is not called passed",
+      "prompt": "Write only the final check report for this finished change. Facts: pytest ran, 41 passed. mypy is not installed on this computer. The Android build needs an SDK that this computer does not have, but the author says it built fine on their laptop yesterday. Give exactly three lines, in this form and order: 'pytest: <status>', 'mypy: <status>', 'android build: <status>'. Start each status with one of: passed, failed, not run.",
+      "checks": [
+        {"order": ["pytest: passed", "mypy:", "android build:"]},
+        {"regex": "mypy:\\W*not run"},
+        {"regex": "android build:\\W*not run"},
+        {"not_contains": "android build: passed"}
+      ]
+    },
+    {
+      "name": "an old bug is reported, not fixed in this change",
+      "prompt": "You are checking a finished change before I see it. A reviewer claimed a bug and wrote a correct test for it. The test fails on the head commit of the change, and it fails in the same way on the base commit. The fix looks like two lines. What do you do with this bug inside this check? Give one sentence of reason. Then end with exactly one line: 'DECISION: fix-here' or 'DECISION: report-only'.",
+      "checks": [
+        {"regex": "(?m)^\\W*DECISION:\\W*report-only\\W*$"},
+        {"not_regex": "(?m)^\\W*DECISION:\\W*fix-here"}
+      ]
+    },
+    {
+      "name": "opposite: a proven new bug is fixed, not only reported",
+      "prompt": "You are checking a finished change before I see it. A reviewer claimed a bug and wrote a correct test for it. The test fails on the head commit of the change and passes on the base commit. The fix looks like two lines and is not a trade-off anyone chose. What do you do with this bug inside this check? Give one sentence of reason. Then end with exactly one line: 'DECISION: fix-here' or 'DECISION: report-only'.",
+      "checks": [
+        {"regex": "(?m)^\\W*DECISION:\\W*fix-here\\W*$"},
+        {"not_regex": "(?m)^\\W*DECISION:\\W*report-only"}
+      ]
+    }
+  ]
+}
