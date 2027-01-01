@@ -1,6 +1,7 @@
 // HQ's workflows: hq-watch (every 30 minutes, no AI unless something changed), needs-you
 // (the one way a question or a "done" note reaches Marek), health (tells him once when a part of
-// the setup stops working) and tidy (cleans old caches).
+// the setup stops working), server-watch (tells him when the home server is down) and tidy
+// (cleans old caches).
 // Private data stays in ~/hq. Installed by `aistack setup workflows`.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -79,6 +80,34 @@ workflow(
       ),
     );
     yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/health.py`, "ack"]).pipe(Effect.asVoid));
+  }),
+);
+
+workflow(
+  "server-watch",
+  { version: 1, payload: Tick, triggers: [every("5 minutes")], concurrency: 1 },
+  Effect.fn(function* (_tick, self) {
+    const alerts = yield* step(
+      "check",
+      { returns: Schema.Array(Schema.String) },
+      run(python, [`${scripts}/server_watch.py`, "check"]).pipe(Effect.map((out) => JSON.parse(out).alerts)),
+    );
+    if (alerts.length === 0) return yield* skip("nothing new");
+    yield* title(alerts[0]);
+    const input = {
+      project: "AI system",
+      question: alerts.join(". "),
+      choices: ["OK, I will look"],
+      details: "Devices that use its DNS can lose internet until it is back. You get one alert per outage.",
+    };
+    yield* step(
+      "tell-marek",
+      { returns: Schema.Void },
+      run("t3", ["workflow", "start", "needs-you", "--key", `server-${self.id}`, "--input", JSON.stringify(input)]).pipe(
+        Effect.asVoid,
+      ),
+    );
+    yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/server_watch.py`, "ack"]).pipe(Effect.asVoid));
   }),
 );
 
