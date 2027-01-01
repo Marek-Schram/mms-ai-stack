@@ -58,7 +58,7 @@ def stream(cmd: list[str], prompt: str, cwd: str, env: dict[str, str], timeout: 
     def kill():
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):  # macOS says "not permitted" for a group that just ended
             pass
 
     timer = threading.Timer(timeout, lambda: (late.set(), kill()))

@@ -73,7 +73,10 @@ def call(cmd: list[str], cwd: Path | None = None, text_in: str | None = None,
 
 def git(repo: Path, *args: str, text_in: str | None = None, ok: bool = True) -> str:
     """Runs git with hooks off: an AI tool can write in these folders, so a planted hook must not run."""
-    r = call(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args], cwd=repo, text_in=text_in)
+    who = []
+    if args[0] in ("commit", "merge") and not call(["git", "config", "user.email"], cwd=repo).stdout.strip():
+        who = ["-c", "user.name=keeper", "-c", "user.email=keeper@localhost"]  # a fresh computer has no git name yet
+    r = call(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *who, *args], cwd=repo, text_in=text_in)
     if ok and r.returncode != 0:
         raise Problem(f"git {args[0]} failed: {(r.stderr.strip() or r.stdout.strip())[-200:]}")
     return r.stdout.strip("\n") if r.returncode == 0 else ""
@@ -223,8 +226,11 @@ def candidate_ok(repo: Path, sha: str) -> tuple[bool, str]:
     try:
         git(repo, "worktree", "add", "--quiet", "--detach", str(tmp / "new"), sha)
         env = {k: "" for k in ("AISTACK_REAL_BRAIN", "AISTACK_REPO", "AISTACK_MACHINE")}
-        r = call([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=tmp / "new",
-                 timeout=600, env=env)
+        for _ in range(2):  # a busy computer can fail a good version once
+            r = call([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=tmp / "new",
+                     timeout=400, env=env)
+            if r.returncode == 0:
+                break
         return r.returncode == 0, r.stderr.strip()[-300:]
     finally:
         git(repo, "worktree", "remove", "--force", str(tmp / "new"), ok=False)

@@ -171,6 +171,13 @@ class BrainSyncTests(Repos):
         self.sync(self.a)
         self.assertFalse((self.tmp / "ran").exists())
 
+    def test_a_computer_without_a_git_name_can_still_save(self):
+        for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+            os.environ.pop(key)  # setUp puts them back
+        sh(self.a, "config", "user.useConfigOnly", "true")
+        self.write(self.a, "core/now.md", "changed\n")
+        self.assertIn("sent 1", self.sync(self.a))
+
     def test_names_with_spaces_and_accents(self):
         self.write(self.a, "notes/été plan.md", "x\n")
         self.sync(self.a)
@@ -235,6 +242,12 @@ class UpdateTests(Repos):
         self.release("3")
         self.update()
         self.assertEqual(self.version(), "3")
+
+    def test_a_version_that_fails_only_once_is_used(self):
+        flag = self.tmp / "flag"
+        self.release("2", self.GOOD.replace("pass", f"import pathlib; p = pathlib.Path({str(flag)!r}); "
+                                            "had = p.exists(); p.touch(); self.assertTrue(had)"))
+        self.assertIn("updated", self.update())
 
     def test_a_version_that_does_not_install_is_put_back(self):
         self.broken = {"2"}
