@@ -1,7 +1,8 @@
 // HQ's workflows: hq-watch (every 30 minutes, no AI unless something changed), needs-you
 // (the one way a question or a "done" note reaches Marek), health (tells him once when a part of
-// the setup stops working), server-watch (tells him when a DNS server is down), dns-mirror (copies Pi-hole's rules to the second DNS server) and tidy
-// (cleans old caches).
+// the setup stops working), server-watch (tells him when a DNS server is down), dns-mirror
+// (copies Pi-hole's rules to the second DNS server), board (keeps the HQ page running, also
+// after a restart) and tidy (cleans old caches).
 // Private data stays in ~/hq. Installed by `aistack setup workflows`.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -116,6 +117,20 @@ workflow(
   { version: 1, payload: Tick, triggers: [every("24 hours")], concurrency: 1 },
   Effect.fn(function* () {
     yield* step("copy", { returns: Schema.String }, run(python, [`${scripts}/dns_mirror.py`]));
+  }),
+);
+
+workflow(
+  "board",
+  { version: 1, payload: Tick, triggers: [every("5 minutes")], concurrency: 1 },
+  Effect.fn(function* () {
+    const state = yield* step(
+      "ensure",
+      { returns: Schema.String },
+      run(python, [`${scripts}/hq_board.py`, "ensure"]).pipe(Effect.map((out) => JSON.parse(out).board)),
+    );
+    if (state === "running") return yield* skip("already running");
+    yield* title("HQ board started");
   }),
 );
 

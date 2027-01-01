@@ -5,6 +5,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 | Part | What it does | Where |
 |---|---|---|
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
+| Board | One page with your open decisions, then each project: what you asked and what happened. The buttons answer HQ. No AI | http://127.0.0.1:4747 on the Mac mini, `board/`, `scripts/hq_board.py`, `scripts/board_data.py` |
 | Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
 | Swarm | Splits a big job, 2 builders at most per computer, 3 tries, then asks you. Ends with the review gate | `workflows/swarm.ts` |
@@ -20,11 +21,17 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 
 ## Private files in ~/hq (never in this repo)
 - `projects.json`: `localEnvironmentId`, `hqThreadId` and `projects`. The fields are in `skills/hq/SKILL.md`.
+- `requests.json`: what you asked for and its state, written by HQ and shown on the board. The fields are in `skills/hq/SKILL.md`.
 - `queue.json`: `{"tasks": [{"id", "title", "brief", "project", "auto_ok": true, "status": "ready"}]}`. Optional: `environment`, `base`.
 - `servers.json`: `{"home server": {"ip": "its Tailscale address", "report": ["ssh", ...]}, "second": "address"}`, for the server watch and the DNS mirror. `report` is optional.
 - `phones.json`: each test phone, its id and the computer it is plugged into.
 - `projects.json` can also hold `"computers": {"zenbook": 72}`: hours a computer may be silent before you are told.
-- `state/`: what the watcher saw last.
+- `state/`: what the watcher saw last, and what you answered on the board.
+
+## The board
+- It starts by itself: the `board` workflow in `workflows/hq.ts` looks every 5 minutes and starts it when it is not there, also after a restart or an update. No system startup item. T3 Code must be open.
+- The buttons reach an agent with full access. So it listens on this computer only, takes writes only from its own page, and needs a secret that changes with every start.
+- An answer waits 5 seconds, so you can undo it. Start it by hand: `~/.venvs/aistack/bin/python ~/mms-ai-stack/scripts/hq_board.py ensure`.
 
 ## How the keeper stays safe
 - **Brain:** edits are saved 2 minutes after the last change, joined with GitHub and sent. The same lines changed on two computers: nothing is merged, both versions stay, and you are told. New lines in the inbox and the decision log are kept from both sides.
