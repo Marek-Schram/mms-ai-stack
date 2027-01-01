@@ -167,7 +167,7 @@ def check(now: float | None = None) -> dict:
     with ThreadPoolExecutor(4) as pool:
         states = list(pool.map(lambda p: look(p, env, remote), projects))
     snap: dict = {"projects": {}, "low_disk": False, "tools": known.get("tools", {}),
-                  "lessons": known.get("lessons", {}), "maps": known.get("maps", {}),
+                  "lessons": known.get("lessons") or hq_review.no_lessons(), "maps": known.get("maps", {}),
                   "news": known.get("news", {})}
     changed: list[str] = []
     for p, new in zip(projects, states):

@@ -157,7 +157,7 @@ const body = Effect.fn(function* (job, run) {
 Return "parts". If one agent can do it in one sitting, return exactly 1 part. Otherwise return 2 to ${MAX_PARTS} parts that do not edit the same files. Each has:
 - "name": short and different from the others.
 - "brief": the goal, the files and what done means. Builders do not see each other or this chat.
-- "test": the exact shell command that proves this part, run from the top folder of the repo. A script runs it in a fresh worktree and only exit code 0 counts, so it must set up what it needs, end by itself and leave no untracked files. The builder cannot change it.
+- "test": the exact shell command that proves this part, run from the top folder of the repo. A script runs it in a fresh worktree and only exit code 0 counts, so it must set up what it needs (for example \`npm ci && npm test\`: installed packages and ignored files are not there), end by itself and leave no untracked files. The builder cannot change it.
 - "blockedBy": names of the parts whose finished work this part needs, or []. It starts only after they pass, and starts from their work. Use it only for a real need: parts without it run side by side. No circles.`,
     returns: Schema.Struct({ parts: Schema.Array(Part) }),
   });
@@ -196,8 +196,7 @@ Return "parts". If one agent can do it in one sitting, return exactly 1 part. Ot
         timeout: "2 hours",
         title: "Swarm: run the tests",
         brief: `Run one script and return what it prints. Do not fix, edit or commit anything.
-If this repo needs an install step before its tests can run, do that first.
-Then run this from the top folder of this worktree (on Windows use python, and the same path in your home folder):
+Run this from the top folder of this worktree (on Windows use python, and the same path in your home folder):
 python3 ~/mms-ai-stack/scripts/proof.py ${pack({ ...proofJob, repo: "." })}
 It can take up to an hour. Return the one line of JSON it printed as "output", exactly as it is. If it printed none, return the error. A failed test is a fine answer.`,
         returns: Schema.Struct({ output: Schema.String }),
@@ -236,7 +235,7 @@ It can take up to an hour. Return the one line of JSON it printed as "output", e
           const brief = thread
             ? `This is not done: ${last}\nFind the cause, fix it, commit, and return the new commit. Try ${attempt} of 3.`
             : `${w.brief}\n${hint}\n${RULES}
-A script decides if this is done, not your report. It checks that the commit you return is checked out here with no uncommitted or untracked files, and then runs these commands:
+A script decides if this is done, not your report. It checks that the commit you return is checked out here with no uncommitted or untracked files, and then runs these commands in a new, empty copy of that commit, without installed packages or ignored files:
 ${list}
 Each must end with exit code 0. Run them yourself first. You cannot change them. If one is wrong, say why in "summary". Never weaken a test to pass.${
                 w.want.pushed

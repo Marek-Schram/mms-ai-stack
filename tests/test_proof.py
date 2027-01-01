@@ -79,6 +79,14 @@ class ProofTests(unittest.TestCase):
     def test_a_command_that_moves_the_commit_proves_nothing(self):
         self.assertIn("changed while", self.prove("git commit -q --allow-empty -m sneaky")["reason"])
 
+    def test_a_file_that_git_ignores_cannot_help(self):
+        (self.repo / ".gitignore").write_text("stale\n")
+        self.commit("ignore")
+        (self.repo / "stale").write_text("x")
+        r = self.prove(f"{PY} -c \"open('stale')\"")
+        self.assertEqual((r["passed"], r["clean"]), (False, True))
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)  # the fresh copy is gone
+
     def test_no_command_is_not_a_pass(self):
         self.assertFalse(self.prove()["passed"])
 
@@ -143,6 +151,7 @@ class ProofTests(unittest.TestCase):
         p.send_signal(signal.SIGTERM)
         p.wait(timeout=20)
         self.assertFalse(alive(pid.read_text()))
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
 
 
     @unittest.skipUnless(POSIX, "signals")

@@ -105,7 +105,7 @@ def ask(prompt: str, project: Path, skill: str | None, model: str) -> str:
 
 def compare(a: list[int], b: list[int], min_gain: float) -> str:
     """Plain words for arm a against arm b, each [passed, runs]."""
-    gap = a[0] / a[1] - b[0] / b[1]
+    gap = round(a[0] / a[1] - b[0] / b[1], 9)  # 0.4 - 0.7 is not exactly -0.3
     if gap == 0:
         return "no difference"
     if abs(gap) < min_gain:

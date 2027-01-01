@@ -235,11 +235,36 @@ class NewsTests(ReviewBase):
         self.news(brain_check=found | {"contradictions": {"state": "partly", "found": 2}})
         self.assertIn("2 possible contradictions", self.only("Brain check", T0 + 8 * DAY)[0])
 
+    def test_a_failed_look_at_the_pins_does_not_repeat_old_news(self):
+        row = {"name": "council", "old": "a", "new": "b", "since": T0}
+        self.look(T0)
+        for n, pins, lines in ((1, {"changed": [row]}, 1), (2, {"error": "x"}, 0), (3, {"changed": [row]}, 0),
+                               (4, {"changed": []}, 0), (5, {"changed": [row]}, 1)):
+            self.news(pins=pins)
+            self.assertEqual(len(self.only("council", T0 + n)), lines, n)
+
+    def test_low_disk_is_told_when_every_project_is_paused(self):
+        (self.tmp / "projects.json").write_text('{"projects": [{"name": "App", "state": "paused"}]}')
+        with mock.patch.object(hq_watch.shutil, "disk_usage", lambda _: mock.Mock(free=5e9)):
+            self.assertIn("5 GB free", self.look(T0)[0])
+
     def test_a_clean_brain_and_a_broken_status_say_nothing(self):
         self.look(T0)
         self.news(brain_check={"counts": {"orphans": 0}, "contradictions": {"state": "checked", "found": 0}},
                   pins={"error": "x"})
         self.assertEqual([x for x in self.look(T0 + 1) if "Brain" in x or "changed:" in x], [])
+
+
+class OutageTests(unittest.TestCase):
+    def test_a_compare_outage_is_tried_again_and_a_lost_commit_is_told(self):
+        def run(cmd):
+            text = json.dumps({"commit": "a" * 40})
+            return {"data": {"repository": {"map": {}, "last": {"text": text}} | {"map": {"x": 1}}}} if "graphql" in cmd else None
+        state = {}
+        for expected in (False, False, True):
+            line, state = hq_watch.hq_review.map_line("App", "me/app", "b" * 40, state, T0, run)
+            self.assertEqual(bool(line), expected)
+        self.assertEqual(state, {"head": "b" * 40, "at": T0})
 
 
 class SkillTests(unittest.TestCase):

@@ -133,6 +133,7 @@ class BehaviorTests(unittest.TestCase):
     def test_small_gap_is_not_called_a_win(self):
         self.assertEqual(sb.compare([6, 6], [5, 6], 0.3), "no clear difference")
         self.assertEqual(sb.compare([6, 6], [4, 6], 0.3), "better")
+        self.assertEqual(sb.compare([4, 10], [7, 10], 0.3), "worse")  # exactly the limit
 
     def test_a_failed_run_in_any_arm_gives_no_verdict(self):
         code, out = self.run_it(none="good", new="good", broken="none")

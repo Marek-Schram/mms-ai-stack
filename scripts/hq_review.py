@@ -39,6 +39,10 @@ def finished(old: dict, new: dict, settled: dict) -> dict[str, dict]:
             and (tid in was or t.get("env") in old.get("envs", []))}
 
 
+def no_lessons() -> dict:
+    return {"at": 0, "seen": [], "queue": []}
+
+
 def add_picks(state: dict, project: str, ended: dict[str, dict]) -> dict:
     """The lesson state with the new picks in its queue. A chat enters it once, ever."""
     seen, queue = list(state.get("seen", [])), list(state.get("queue", []))
@@ -79,7 +83,7 @@ def map_line(name: str, repo: str | None, head: str | None, state: dict, now: fl
     if not found:
         return "", state  # an outage: try again next time
     if not found.get("map"):
-        return "", state | {"head": head}
+        return "", {"head": head, "at": state.get("at", 0)}
     try:
         commit = str(json.loads(found["last"]["text"])["commit"])
     except (TypeError, KeyError, ValueError):
@@ -87,23 +91,28 @@ def map_line(name: str, repo: str | None, head: str | None, state: dict, now: fl
     files = None
     if re.fullmatch(r"[0-9a-f]{7,40}", commit):
         files = run(["gh", "api", f"repos/{repo}/compare/{commit}...{head}", "--jq", "[.files[].filename]"])
+        misses = state.get("misses", 0) + 1
+        if files is None and misses < 3:  # an outage looks the same as a commit that is gone: try again first
+            return "", state | {"misses": misses}
     if files is None:
         why = "the app map has no record of a check that GitHub can compare"
     else:
         screens = [f for f in files if is_screen(f)]
         if not screens and len(files) < 300:  # GitHub lists 300 files at most
-            return "", state | {"head": head}
+            return "", {"head": head, "at": state.get("at", 0)}
         why = f"screens changed since the app map was checked, for example {(screens or files)[0]}"
     return f"{name}: {why}. Use the hq skill, \"{MAP_SECTION}\"", {"head": head, "at": now}
 
 
 def news_lines(statuses: dict, told: dict) -> tuple[list[str], dict]:
     """What the keepers found: third-party skills that changed, and the weekly brain check. Each once."""
-    lines, pins = [], {}
+    lines, was = [], told.get("pins", {})
+    unread = {c for c in {k.partition("/")[0] for k in was} if "changed" not in ((statuses.get(c) or {}).get("pins") or {})}
+    pins = {k: v for k, v in was.items() if k.partition("/")[0] in unread}  # no news from there: still told
     for computer, status in sorted(statuses.items()):
         for row in (status.get("pins") or {}).get("changed", []):
             pins[f"{computer}/{row['name']}"] = row["new"]
-    fresh = [key for key, new in pins.items() if told.get("pins", {}).get(key) != new]
+    fresh = [key for key, new in pins.items() if was.get(key) != new]
     if fresh:
         lines.append(f"Skills or plugins changed: {', '.join(fresh)}. Use the hq skill, \"{CHANGED_SECTION}\"")
     brain = told.get("brain", "")

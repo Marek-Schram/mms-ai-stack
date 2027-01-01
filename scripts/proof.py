@@ -5,7 +5,8 @@
 
 Job: {"repo": folder, "commit": sha, "commands": [...], "name": "run/step", "timeout": seconds,
       "contains": [sha, ...], "pushed": "branch on origin"}. Only repo, commit and commands are needed.
-It passes only if HEAD is that commit before and after, the tree is clean, every "contains" commit
+It runs the commands in a new, temporary worktree of that commit, so files git ignores or a builder left
+behind cannot help. It passes only if HEAD is that commit, the tree is clean, every "contains" commit
 is in it, origin has it under "pushed", and every command ends with exit code 0.
 The record is printed and kept in ~/.local/share/aistack/proof, outside every repo. The caller must
 use what this process printed, not a file or a claim: an agent can write both.
@@ -17,11 +18,13 @@ import base64
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -137,6 +140,22 @@ def before(job: dict, record: dict) -> str:
     return ""
 
 
+@contextmanager
+def fresh(repo: str, commit: str):
+    """A new worktree with only what is in the commit. Gone again at the end."""
+    top = tempfile.mkdtemp(prefix="proof-")
+    tree = os.path.join(top, "tree")
+    try:
+        code, out = git(repo, "worktree", "add", "--quiet", "--detach", tree, commit)
+        if code:
+            raise RuntimeError(f"no fresh worktree of {commit}: {out}")
+        yield tree
+    finally:
+        git(repo, "worktree", "remove", "--force", "--force", tree)
+        shutil.rmtree(top, ignore_errors=True)  # Windows can hold a file for a moment
+        git(repo, "worktree", "prune")
+
+
 def prove(job: dict) -> dict:
     commands, limit = job["commands"], float(job.get("timeout") or TIMEOUT)
     record: dict = {"passed": False, "reason": "", "commit": "", "branch": "", "clean": False, "runs": [],
@@ -144,17 +163,18 @@ def prove(job: dict) -> dict:
     started = time.monotonic()
     record["reason"] = before(job, record) if commands else "there is no test command"
     if not record["reason"]:
-        for command in commands:
-            result = run(job["repo"], command, limit - (time.monotonic() - started))
-            record["runs"].append(result)
-            if result["timedOut"]:
-                record["reason"] = f"stopped after {limit:g} seconds: {command}"
-            elif result["exitCode"] != 0:
-                record["reason"] = f"exit code {result['exitCode']}: {command}"
-            if record["reason"]:
-                break
-    if not record["reason"] and git(job["repo"], "rev-parse", "HEAD") != (0, record["commit"]):
-        record["reason"] = "the commit changed while the tests ran"
+        with fresh(job["repo"], record["commit"]) as tree:
+            for command in commands:
+                result = run(tree, command, limit - (time.monotonic() - started))
+                record["runs"].append(result)
+                if result["timedOut"]:
+                    record["reason"] = f"stopped after {limit:g} seconds: {command}"
+                elif result["exitCode"] != 0:
+                    record["reason"] = f"exit code {result['exitCode']}: {command}"
+                if record["reason"]:
+                    break
+            if not record["reason"] and git(tree, "rev-parse", "HEAD") != (0, record["commit"]):
+                record["reason"] = "the commit changed while the tests ran"
     record["passed"] = not record["reason"]
     record["seconds"] = round(time.monotonic() - started, 1)
     return record
