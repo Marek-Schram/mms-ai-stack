@@ -124,6 +124,12 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("current against HEAD: worse", out)
 
+    def test_worse_than_before_fails_even_above_the_minimum(self):
+        (self.cases / "demo.json").write_text(json.dumps(CASE | {"rule": {"runs": 2, "min": 0.5, "min_gain": 0.3}}))
+        code, out = self.run_it("--before", "HEAD", none="bad", old="good", new="fine")
+        self.assertEqual(code, 1)
+        self.assertIn("current: 2/4", out)
+
     def test_small_gap_is_not_called_a_win(self):
         self.assertEqual(sb.compare([6, 6], [5, 6], 0.3), "no clear difference")
         self.assertEqual(sb.compare([6, 6], [4, 6], 0.3), "better")
