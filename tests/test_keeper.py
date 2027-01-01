@@ -316,6 +316,18 @@ class StatusTests(Repos):
         self.assertEqual(set(out["problems"]), {"skill update", "brain search"})
         self.assertEqual(set(keeper.fetch_statuses(self.b)["a"]["done"]), {"brain sync", "skill copies"})
 
+    def test_the_tools_review_runs_weekly_and_again_when_it_covers_more(self):
+        out = mock.Mock(stdout=json.dumps({"proposal": [{"action": "review", "kind": "mcp", "name": "x"}]}))
+        with mock.patch.object(keeper, "aistack", return_value=out) as look:
+            self.assertEqual(keeper.tools_review(1e9)["rows"], ["review mcp x"])
+            keeper.tools_review(1e9 + 6 * 86400)
+            self.assertEqual(look.call_count, 1)
+            keeper.tools_review(1e9 + 8 * 86400)
+            self.assertEqual(look.call_count, 2)
+            with mock.patch.object(keeper, "TOOLS_FORMAT", 99):
+                keeper.tools_review(1e9 + 8 * 86400)
+            self.assertEqual(look.call_count, 3)
+
     def test_silent_hq_is_told_once_until_it_is_back(self):
         hq = {"mac": {"machine": "mac", "roles": ["hq"], "at": 1000}}
         self.assertEqual(keeper.hq_silent(hq, 1000 + 3600), "")

@@ -31,6 +31,7 @@ REPO = Path(os.environ.get("AISTACK_REPO") or Path(__file__).resolve().parent.pa
 SETTLE_SECONDS = 120      # a file changed in the last 2 minutes may still be in use
 MAX_DELETES = 10          # more deleted notes than this needs a person
 TOOLS_DAYS = 7
+TOOLS_FORMAT = 2        # raise it when the review covers more, so every computer looks again
 HQ_SILENT_HOURS = 6
 APPEND_ONLY = ("inbox/inbox.md", "decisions/log.md")  # both sides keep their new lines
 
@@ -376,7 +377,7 @@ def my_chats(places: dict[str, list[str]], env: str) -> dict | None:
 def tools_review(now: float) -> dict:
     """Once a week: the tools on this computer that need a decision. Read only."""
     last = load("tools.json", {})
-    if now - last.get("at", 0) < TOOLS_DAYS * 86400:
+    if last.get("format") == TOOLS_FORMAT and now - last.get("at", 0) < TOOLS_DAYS * 86400:
         return last
     r = aistack("doctor", "--tools", "--json")
     try:
@@ -384,7 +385,7 @@ def tools_review(now: float) -> dict:
     except ValueError:
         return last
     rows = data.get("proposal", [p for p in data.get("plan", []) if p["action"] not in ("keep", "project")])
-    last = {"at": now, "rows": sorted(f"{p['action']} {p['kind']} {p['name']}" for p in rows)}
+    last = {"at": now, "format": TOOLS_FORMAT, "rows": sorted(f"{p['action']} {p['kind']} {p['name']}" for p in rows)}
     save("tools.json", last)
     return last
 
