@@ -28,6 +28,7 @@ INBOX = "inbox/inbox.md"
 DECISIONS = "decisions/log.md"
 KINDS = ("fact", "decision")
 LOCK_SECONDS = 10.0
+STALE_SECONDS = 120.0
 
 FRONT_MATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
 NOTE_TAG = re.compile(r"\s*\[src:[^\]]*\]\s*$")
@@ -41,6 +42,13 @@ _LOG_HEADER = ('# Decision log\nNewest first. One line each: date, decision, rea
 def fact_of(line: str) -> str:
     """The words of a note line: no bullet, no tag (with or without a date), lower case."""
     return NOTE_TAG.sub("", REPLACED.sub("", line).lstrip("- ").strip()).lower()
+
+
+def _older(path: Path, seconds: float) -> bool:
+    try:
+        return time.time() - path.stat().st_mtime > seconds
+    except OSError:
+        return False
 
 
 def _unlink(path: Path) -> None:
@@ -69,6 +77,9 @@ def _lock(root: Path):
                     fd = os.open(lock_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 break
             except (BlockingIOError, FileExistsError, PermissionError):
+                if lock_file and _older(lock_file, STALE_SECONDS):
+                    _unlink(lock_file)  # a writer crashed. A write takes well under a second
+                    continue
                 if time.monotonic() > deadline:
                     hint = f"; if no other agent is writing, delete {lock_file}" if lock_file else ""
                     raise TimeoutError(f"another writer holds the brain lock{hint}") from None

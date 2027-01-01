@@ -199,6 +199,15 @@ class TwoWriterTests(BrainCopy):
         self.assertEqual((ok, len(calls)), (True, 3), why)
         self.assertEqual((self.brain / "inbox/inbox.md").read_text(encoding="utf-8").count("Likes tea"), 1)
 
+    def test_a_lock_left_by_a_crash_does_not_block_for_ever(self):
+        with mock.patch.object(notes, "fcntl", None), mock.patch.object(notes, "LOCK_SECONDS", 0.05):
+            lock = notes.config.data_dir() / "brain-write.lock"
+            lock.touch()
+            os.utime(lock, (1, 1))
+            ok, why = notes.add_note(self.brain, "after the crash", "cli", True)
+            self.assertTrue(ok, why)
+            self.assertFalse(lock.exists())
+
     def test_parallel_processes_lose_no_line_without_fcntl(self):
         self.race("nofcntl")
 

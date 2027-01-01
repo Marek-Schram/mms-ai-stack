@@ -271,6 +271,20 @@ class UpdateTests(Repos):
         self.update()
         self.assertEqual(self.version(), "3")
 
+    def test_a_followed_test_branch_goes_back_to_main_after_the_merge(self):
+        sh(self.a, "switch", "-qc", "try")
+        self.write(self.a, "v", "t")
+        self.commit(self.a)
+        sh(self.a, "push", "-q", "origin", "try")
+        sh(self.b, "fetch", "-q")
+        keeper.save("update.json", {"follow": "try"})
+        self.update()
+        self.assertEqual((sh(self.b, "branch", "--show-current"), self.version()), ("try", "t"))
+        sh(self.a, "push", "-q", "origin", "try:main")
+        sh(self.a, "push", "-q", "origin", "--delete", "try")
+        self.update()
+        self.assertEqual((sh(self.b, "branch", "--show-current"), keeper.load("update.json", {})["follow"]), ("main", "main"))
+
     def test_a_merged_work_branch_moves_to_main(self):
         sh(self.b, "switch", "-qc", "work")
         self.write(self.b, "v", "w")

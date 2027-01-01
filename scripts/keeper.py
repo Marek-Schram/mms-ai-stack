@@ -246,6 +246,12 @@ def stack_update(repo: Path) -> str:
     refuse_if_busy(repo)
     if changes(repo):
         raise Problem("~/mms-ai-stack has edits that are not committed, so it was not updated")
+    if follow != "main":  # a test branch was followed: go back to main once main holds all of it
+        git(repo, "fetch", "--quiet", "origin", "main")
+        if passes(repo, "merge-base", "--is-ancestor", f"refs/remotes/origin/{follow}", "refs/remotes/origin/main"):
+            follow = "main"
+            state = {**state, "follow": "main"}
+            save("update.json", state)
     git(repo, "fetch", "--quiet", "origin", follow)
     target = git(repo, "rev-parse", f"refs/remotes/origin/{follow}")
     head = git(repo, "rev-parse", "HEAD")
