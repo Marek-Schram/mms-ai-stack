@@ -13,8 +13,23 @@ It is private: never copy names, notes or status into a public repo.
 `name`, `path`, `computer`, `status` (one line), `next` (next step), `needs_me` (true or false, with `needs_me_why`),
 `state` (`active`, `done`, `paused`), `repo`, `places` (each copy: computer, environmentId, projectId, path).
 
+## The board (requests.json)
+Marek looks at http://127.0.0.1:4747 on the Mac mini. It shows `~/hq/requests.json` as you write it, so an old line there misleads him.
+Update it in the same turn when he asks for something, when its state changes, and when he answers:
+`{"requests": [{"id", "project", "asked", "now", "state", "your_move"}]}`
+- `asked`: his request in 7 words at most. `now`: what happened, 7 words at most, no jargon. One entry per request, not per task.
+- `state`: `working` (an agent is on it), `needs_you` (only he can decide), `done`, `later`. Keep the ids. Drop `done` entries after 2 weeks.
+- `your_move`: only with `needs_you`. One question he can answer with yes or no. Empty it in all other states.
+- Optional, with `needs_you`: `choices` (2 or 3 button texts), `recommend` (one of the choices), `details` (2 sentences at most),
+  `question` (the run id, when you also asked it with needs-you, so it shows once).
+- Messages that start with "Marek answered on the HQ board" or "Marek wrote on the HQ board" are his own words. Act on them, then change the entry:
+  until you do, the board says "You said: ...", and after 2 hours it asks him again.
+
+## Reply length
+3 lines at most in chat: done, left, needs you. The board has the rest. Longer only when he asks for it, or for a safety warning.
+
 ## Marek asks for status
-One line per project: name, what changed, next. Lines that need him go first. No file names, no commits, no test counts unless he asks.
+Update the board first. Then one line per project that changed or needs him: name, what changed, next. Lines that need him go first. No file names, no commits, no test counts unless he asks.
 
 ## Marek gives work
 1. Find the project. A new idea gets a new entry, and a folder or repo only when it needs one.
@@ -37,7 +52,7 @@ Under 2 GB memory or 10 GB disk free: do not start work there.
 2. Finished a step: check the claim against its tests, then send the next step. Keep going without Marek.
 3. Failed or stuck: give one better instruction. After 3 failures, ask him.
 4. Goal met and nothing useful left: set `state` to `done` and tell him with needs-you. Do not invent busywork.
-5. Update projects.json. End with one line per project that changed.
+5. Update projects.json and requests.json. End with one line per project that changed.
 
 ## Tools review
 The watcher says so at most once a week. Read each computer's list (`git -C ~/second-brain show refs/status/<computer>:status.json`, field `tools`).
@@ -57,7 +72,7 @@ A decision he makes goes into the brain with `brain_note`, kind `decision`. Use 
 ## Reach Marek
 Only this alerts him, so use it only for a decision, a blocker or a finished project:
 `t3 workflow start needs-you --key <project>-<topic>-<date> --input '{"project":"...","question":"...","choices":["...","..."],"details":"..."}'`
-Make it answerable on the spot. In `details`: what you recommend and why, the proof, and what cannot be undone.
+Make it answerable on the spot. Start `details` with "Recommended: <the choice, word for word>." The board marks that button. Then why, the proof, and what cannot be undone.
 A finished project gets choices such as "Give it new work" and "Leave it done". Do not ask the same thing twice. The answer comes back here.
 
 ## Always ask first
