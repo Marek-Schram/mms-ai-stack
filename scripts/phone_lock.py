@@ -10,12 +10,17 @@ WHO is the T3 Code thread id. Locks live in ~/.aistack/phones on the computer th
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import sys
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 
 
 def path() -> Path:
@@ -24,9 +29,18 @@ def path() -> Path:
     return p
 
 
-def change(fn):
-    with open(path().with_suffix(".lock"), "w") as lock:
+def hold(lock) -> None:
+    """Wait for this file. The lock ends when the file closes."""
+    if fcntl:
         fcntl.flock(lock, fcntl.LOCK_EX)
+    else:
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)  # tries for 10 seconds, then OSError
+
+
+def change(fn):
+    with open(path().with_suffix(".lock"), "a") as lock:
+        hold(lock)
         try:
             locks = json.loads(path().read_text())
         except (OSError, ValueError):
