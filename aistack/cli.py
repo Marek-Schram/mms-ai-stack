@@ -7,6 +7,7 @@ from that list, so add new commands there.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -209,7 +210,7 @@ def cmd_proxy(a):
         if a.out:
             out = Path(os.path.expanduser(a.out))
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(text)
+            out.write_text(text, encoding="utf-8")
             os.chmod(out, 0o600)
             print(f"wrote {out} (mode 600)")
         else:
@@ -217,7 +218,7 @@ def cmd_proxy(a):
         return 0
     findings = []
     if a.config:
-        findings += proxy.check_config_text(Path(os.path.expanduser(a.config)).read_text(), a.config)
+        findings += proxy.check_config_text(Path(os.path.expanduser(a.config)).read_text(encoding="utf-8"), a.config)
     findings += proxy.check_auth_dir(Path(os.path.expanduser(a.auth_dir)))
     for f in findings:
         print(f"[{f.status}] {f.where}: {f.channel}: {f.why} {f.source}")
@@ -378,7 +379,15 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _use_utf8() -> None:
+    """Windows pipes default to an old code page, which breaks accents in notes and MCP messages."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _use_utf8()
     args = build_parser().parse_args(argv)
     if args.cmd == "usage" and args.action in ("log", "report", "calibrate") and not args.lane:
         print("usage log/report/calibrate needs a lane name")

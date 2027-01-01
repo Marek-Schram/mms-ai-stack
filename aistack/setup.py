@@ -107,7 +107,7 @@ def copy_state(name: str, base: Path) -> str:
     marker = folder / MARKER
     if not marker.is_file():
         return "other" if name in PLAIN else "old"
-    marks = dict(re.findall(r"(?m)^(source|copy): (\w+)$", marker.read_text()))
+    marks = dict(re.findall(r"(?m)^(source|copy): (\w+)$", marker.read_text(encoding="utf-8")))
     if marks.get("copy") and marks["copy"] != folder_hash(folder):
         return "edited"
     return "ok" if marks.get("source") == folder_hash(SKILLS_SRC / name) else "old"
@@ -147,7 +147,7 @@ def sync_skills(target: str, dest: Path | None = None) -> list[Path]:
             shutil.rmtree(folder)
         shutil.copytree(SKILLS_SRC / name, folder, symlinks=False)
         skill = folder / "SKILL.md"
-        skill.write_text(_rename_skill(skill.read_text(), folder.name))
+        skill.write_text(_rename_skill(skill.read_text(encoding="utf-8"), folder.name), encoding="utf-8")
         (folder / MARKER).write_text("Copied from mms-ai-stack by `aistack setup skills`. Edit it there.\n"
                                      f"source: {folder_hash(SKILLS_SRC / name)}\ncopy: {folder_hash(folder)}\n")
         written.append(folder)
@@ -165,7 +165,7 @@ def sync_workflows(dest: Path | None = None) -> list[Path]:
         if not everything and src.name not in EVERYWHERE:
             continue
         out = base / src.name
-        if out.is_file() and out.read_text() == src.read_text():
+        if out.is_file() and out.read_text(encoding="utf-8") == src.read_text(encoding="utf-8"):
             continue
         if out.is_file():
             shutil.copy2(out, out.with_name(out.name + ".bak"))

@@ -172,6 +172,10 @@ class RouterTests(TempDataTest):
         self.clock = Clock()
         self.led = Ledger(self.tmp / "u.db", now=self.clock)
 
+    def tearDown(self):
+        self.led.close()
+        super().tearDown()
+
     def route(self, text, level=CLOUD_OK, **kw):
         return choose(text, self.cfg, self.led, Verdict(level), **kw)
 

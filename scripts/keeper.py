@@ -64,9 +64,11 @@ def call(cmd: list[str], cwd: Path | None = None, text_in: str | None = None,
          timeout: int = 120, env: dict | None = None) -> subprocess.CompletedProcess:
     exe = shutil.which(cmd[0]) or cmd[0]  # Windows needs the full name of t3.cmd
     try:
-        return subprocess.run([exe, *cmd[1:]], cwd=cwd, input=text_in, capture_output=True, encoding="utf-8",
-                              errors="replace", timeout=timeout,
-                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})})
+        # Bytes, not text: on Windows text mode turns \n into \r\n, and git mktree then names a file "status.json\r"
+        r = subprocess.run([exe, *cmd[1:]], cwd=cwd, input=(text_in or "").encode(), capture_output=True,
+                           timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})})
+        out, err = (b.decode("utf-8", "replace").replace("\r\n", "\n") for b in (r.stdout, r.stderr))
+        return subprocess.CompletedProcess(cmd, r.returncode, out, err)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return subprocess.CompletedProcess(cmd, 124, "", f"{type(exc).__name__}: {cmd[0]}")
 

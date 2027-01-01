@@ -42,7 +42,7 @@ def _count_tests() -> int:
 
 
 def _module_doc(path: Path) -> str:
-    doc = ast.get_docstring(ast.parse(path.read_text())) or ""
+    doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
     return doc.strip().splitlines()[0] if doc else ""
 
 
@@ -87,8 +87,8 @@ def render() -> str:
 def write(check: bool = False) -> bool:
     path = ROOT / "INDEX.md"
     new = render()
-    old = path.read_text() if path.exists() else ""
+    old = path.read_text(encoding="utf-8") if path.exists() else ""
     if check:
         return old == new
-    path.write_text(new)
+    path.write_text(new, encoding="utf-8")
     return True

@@ -2,6 +2,7 @@
 
 import io
 import os
+import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -79,6 +80,9 @@ class ProxyTests(TempDataTest):
         out = self.tmp / "cpa" / "config.yaml"
         with redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["proxy", "config", "--out", str(out)]), 0)
+        self.assertIn("api-keys", out.read_text())
+        if os.name == "nt":
+            self.skipTest("Windows has no file modes; the proxy runs on the Mac mini")
         self.assertEqual(oct(out.stat().st_mode & 0o777), "0o600")
 
 
@@ -127,17 +131,32 @@ class SetupTests(TempDataTest):
 
 class LaneRunTests(unittest.TestCase):
     def test_timeout_kills_child_processes(self):
-        import subprocess
+        import tempfile
         import time
 
         from aistack import lanes
-        marker = f"aistack-orphan-test-{os.getpid()}"
-        ok, msg = lanes.run_cli(["bash", "-c", f"(exec -a {marker} sleep 30) & sleep 30"], timeout=1)
-        self.assertFalse(ok)
-        self.assertIn("timed out", msg)
-        time.sleep(0.3)
-        left = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True).stdout.strip()
-        self.assertEqual(left, "", "a child process survived the timeout")
+        with tempfile.TemporaryDirectory() as tmp:
+            beat = Path(tmp) / "beat"  # the grandchild writes here as long as it lives
+            child = ("import time\nfor _ in range(300):\n"
+                     f"    open({str(beat)!r}, 'a').write('x')\n    time.sleep(0.1)")
+            parent = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+            ok, msg = lanes.run_cli([sys.executable, "-c", parent], timeout=3)
+            self.assertFalse(ok)
+            self.assertIn("timed out", msg)
+            time.sleep(0.3)
+            size = beat.stat().st_size
+            self.assertGreater(size, 0)
+            time.sleep(0.6)
+            self.assertEqual(beat.stat().st_size, size, "a child process survived the timeout")
+
+    def test_a_prompt_is_never_given_to_a_cmd_script(self):
+        from unittest import mock
+
+        from aistack import lanes
+        with mock.patch.object(lanes.shutil, "which", return_value="C:/npm/codex.CMD"), \
+             mock.patch.object(lanes.subprocess, "Popen") as popen, self.assertRaises(lanes.LaneMissing):
+            lanes.run_cli(["codex", "x & calc"])
+        popen.assert_not_called()
 
     def test_missing_program_is_reported_not_crashed(self):
         from aistack import lanes
@@ -146,7 +165,7 @@ class LaneRunTests(unittest.TestCase):
 
     def test_cli_lane_returns_output(self):
         from aistack import lanes
-        self.assertEqual(lanes.run_cli(["echo", "ok"]), (True, "ok"))
+        self.assertEqual(lanes.run_cli([sys.executable, "-c", "print('ok')"]), (True, "ok"))
 
 
 class CliTests(TempDataTest):

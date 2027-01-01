@@ -69,7 +69,7 @@ class ToolboxTests(unittest.TestCase):
         self.assertEqual(rows[0]["action"], "move")  # most important first
 
     def test_cli_on_path_is_found(self):
-        gh = self.h / "bin" / "gh"
+        gh = self.h / "bin" / ("gh.cmd" if os.name == "nt" else "gh")
         gh.write_text("#!/bin/sh\n")
         gh.chmod(0o755)
         self.assertIn(("keep", "cli", "gh"), self.plan())
@@ -101,7 +101,7 @@ class ToolboxTests(unittest.TestCase):
     def test_cli_command_runs(self):
         r = subprocess.run([sys.executable, "-m", "aistack", "doctor", "--tools", "--json"],
                            capture_output=True, text=True, cwd=config.REPO_ROOT,
-                           env=dict(os.environ, HOME=str(self.h), PATH=self._path))
+                           env=dict(os.environ, HOME=str(self.h), USERPROFILE=str(self.h), PATH=self._path))
         self.assertEqual(r.returncode, 0, r.stderr)
         data = json.loads(r.stdout)
         self.assertIn("plan", data)

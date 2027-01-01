@@ -34,6 +34,7 @@ exit 0
 """
 
 
+@unittest.skipIf(os.name == "nt", "install.sh is for Mac and Linux; Windows installs with py -m venv and pip")
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

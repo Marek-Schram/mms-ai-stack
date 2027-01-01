@@ -48,6 +48,8 @@ def newest(path: Path) -> float:
 
 
 def running(names: list[str]) -> bool:
+    if names and not shutil.which("pgrep"):
+        return True  # Windows: cannot tell, so leave that cache alone
     return any(subprocess.run(["pgrep", "-x", n], capture_output=True).returncode == 0 for n in names)
 
 

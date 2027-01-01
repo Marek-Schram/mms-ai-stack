@@ -138,13 +138,15 @@ class BrainSyncTests(Repos):
         with self.assertRaisesRegex(keeper.Problem, "main branch"):
             self.sync(self.b)
 
-    @unittest.skipIf(os.name == "nt", "shell hook")
     def test_a_planted_hook_does_not_run(self):
         for name in ("pre-commit", "pre-push", "post-merge"):
             hook = self.a / ".git/hooks" / name
             hook.parent.mkdir(exist_ok=True)
-            hook.write_text(f"#!/bin/sh\ntouch '{self.tmp}/ran'\n")
+            hook.write_text(f"#!/bin/sh\ntouch '{self.tmp.as_posix()}/ran'\n")
             hook.chmod(0o755)
+        subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.a, check=True)
+        self.assertTrue((self.tmp / "ran").exists())  # the planted hook works without the guard
+        (self.tmp / "ran").unlink()
         self.write(self.b, "core/now.md", "b\n")
         self.sync(self.b)
         self.write(self.a, "inbox/inbox.md", "# Inbox\n- old\n- x\n")
@@ -350,6 +352,15 @@ class SkillCopyTests(unittest.TestCase):
         self.assertEqual(self.check(), {"missing": ["claude/tidy"], "old": ["claude/hq"]})
         setup.sync_skills("claude", self.base)
         self.assertEqual(self.check(), {})
+
+    def test_curly_quotes_and_accents_survive_the_copy(self):
+        src = self.base.parent / "src"
+        (src / "tidy").mkdir(parents=True)
+        text = "---\nname: tidy\n---\n\u201ccaf\u00e9\u201d \u2192\n"
+        (src / "tidy/SKILL.md").write_text(text, encoding="utf-8")
+        with mock.patch.object(setup, "SKILLS_SRC", src):
+            setup.sync_skills("claude", self.base.parent / "out")
+        self.assertEqual((self.base.parent / "out/tidy/SKILL.md").read_text(encoding="utf-8"), text)
 
     def test_only_hq_gets_the_hq_workflows(self):
         home = self.base / "home"

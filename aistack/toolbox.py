@@ -34,7 +34,7 @@ def _json_keys(path: Path, *keys: str) -> list[str] | None:
     if not path.is_file():
         return None
     try:
-        node = json.loads(path.read_text())
+        node = json.loads(path.read_text(encoding="utf-8"))
         for k in keys:
             node = node.get(k, {}) if isinstance(node, dict) else {}
         return sorted(node) if isinstance(node, dict) else []
@@ -57,7 +57,7 @@ def scan(home: Path | None = None) -> tuple[list[Item], list[str]]:
         items.append(Item("mcp", name, "claude (user)"))
     if claude_json.is_file():
         try:
-            projects = json.loads(claude_json.read_text()).get("projects", {})
+            projects = json.loads(claude_json.read_text(encoding="utf-8")).get("projects", {})
             for path, proj in sorted(projects.items()):
                 for name in sorted((proj or {}).get("mcpServers", {}) or {}):
                     items.append(Item("mcp", name, f"claude (project {Path(path).name})"))
@@ -66,7 +66,7 @@ def scan(home: Path | None = None) -> tuple[list[Item], list[str]]:
     settings = h / ".claude" / "settings.json"
     if settings.is_file():
         try:
-            enabled = json.loads(settings.read_text()).get("enabledPlugins", {}) or {}
+            enabled = json.loads(settings.read_text(encoding="utf-8")).get("enabledPlugins", {}) or {}
             items += [Item("plugin", n, "claude") for n, on in sorted(enabled.items()) if on]
         except (OSError, ValueError, AttributeError):
             notes.append("could not read ~/.claude/settings.json")
@@ -75,7 +75,7 @@ def scan(home: Path | None = None) -> tuple[list[Item], list[str]]:
     codex = h / ".codex" / "config.toml"
     if codex.is_file():
         try:
-            servers = tomllib.loads(codex.read_text()).get("mcp_servers", {})
+            servers = tomllib.loads(codex.read_text(encoding="utf-8")).get("mcp_servers", {})
             items += [Item("mcp", n, "codex") for n in sorted(servers)]
         except (OSError, tomllib.TOMLDecodeError):
             notes.append("could not read ~/.codex/config.toml")
@@ -84,7 +84,7 @@ def scan(home: Path | None = None) -> tuple[list[Item], list[str]]:
     t3 = h / ".t3" / "userdata" / "settings.json"
     if t3.is_file():
         try:
-            data = json.loads(t3.read_text())
+            data = json.loads(t3.read_text(encoding="utf-8"))
             items += [Item("mcp", n, "t3 (every project)") for n in sorted(data.get("mcpServers", {}) or {})]
             for pid, over in sorted((data.get("projectSettingsOverrides", {}) or {}).items()):
                 for n, entry in sorted((over or {}).get("mcpServers", {}).items()):

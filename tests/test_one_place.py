@@ -27,7 +27,9 @@ def script(name):
     return mod
 
 
-hq_watch, spare_queue, tidy, phone_lock = map(script, ("hq_watch", "spare_queue", "tidy", "phone_lock"))
+hq_watch, tidy = map(script, ("hq_watch", "tidy"))
+POSIX = os.name != "nt"  # these two lock with fcntl and run on the Mac mini, which has HQ and the phones
+spare_queue, phone_lock = map(script, ("spare_queue", "phone_lock")) if POSIX else (None, None)
 
 
 class TempHome(unittest.TestCase):
@@ -169,6 +171,7 @@ def limits(used, hours_left, session=0, age=1):
          "windowDurationMins": 10080}]}}]}
 
 
+@unittest.skipUnless(POSIX, "the spare queue runs only on HQ's Mac")
 class QueueTests(TempHome):
     def tasks(self, *tasks):
         (self.tmp / "queue.json").write_text(json.dumps({"tasks": list(tasks)}))
@@ -220,10 +223,20 @@ class TidyTests(TempHome):
             tidy.clean(self.tmp)
         self.assertTrue(fresh.exists())
 
+    def test_a_cache_stays_when_nobody_can_say_if_it_is_in_use(self):
+        old = self.make(".cache/pip/old", 30)
+        with mock.patch.object(tidy.shutil, "which", return_value=None):
+            tidy.clean(self.tmp)
+        self.assertTrue(old.exists())
+
     def test_links_and_caches_in_use_stay(self):
         target = self.make("precious", 30)
         (self.tmp / ".cache/pip").mkdir(parents=True)
-        (self.tmp / ".cache/pip/link").symlink_to(target.parent)
+        link = self.tmp / ".cache/pip/link"
+        if POSIX:
+            link.symlink_to(target.parent)
+        else:  # a junction is the Windows link that needs no admin rights
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target.parent)], check=True, capture_output=True)
         with mock.patch.object(tidy, "running", return_value=False):
             tidy.clean(self.tmp)
         self.assertTrue(target.exists())
@@ -233,6 +246,7 @@ class TidyTests(TempHome):
         self.assertTrue(old.exists())
 
 
+@unittest.skipUnless(POSIX, "phone locks live on the Mac the phones are plugged into")
 class PhoneTests(TempHome):
     def test_one_agent_at_a_time(self):
         self.assertTrue(phone_lock.take("a32", "one")[0])
