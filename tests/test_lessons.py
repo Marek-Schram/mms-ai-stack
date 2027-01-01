@@ -195,10 +195,58 @@ class MapTests(ReviewBase):
             self.assertFalse(rule(path), path)
 
 
+class NewsTests(ReviewBase):
+    """Changed skills and plugins, and the weekly brain check, as other computers report them."""
+
+    def news(self, **status):
+        self.statuses = {"laptop": {"environmentId": "far", "at": T0, "chats": {}} | status}
+        self.head = str(int(self.head[0]) + 1) * 40  # other news, so these lines may ride along
+
+    def test_a_changed_skill_is_told_once_per_version(self):
+        row = {"name": "council", "old": "aaaa", "new": "bbbb", "since": T0}
+        self.look(T0)
+        self.news(pins={"changed": [row]})
+        line, = self.only("council", T0 + 1)
+        self.assertIn("laptop", line)
+        self.assertIn(f'"{hq_watch.hq_review.CHANGED_SECTION}"', line)
+        self.news(pins={"changed": [row]})
+        self.assertEqual(self.only("council", T0 + 2), [])
+        self.news(pins={"changed": [row | {"new": "cccc"}]})
+        self.assertEqual(len(self.only("council", T0 + 3)), 1)
+
+    def test_it_never_wakes_hq_alone_and_is_not_lost_without_ack(self):
+        self.look(T0)
+        self.news(pins={"changed": [{"name": "council", "old": "a", "new": "b", "since": T0}]})
+        self.assertEqual(len(self.only("council", T0 + 1, ack=False)), 1)
+        self.assertEqual(len(self.only("council", T0 + 2)), 1)
+        self.statuses["laptop"]["pins"]["changed"][0]["new"] = "c"
+        self.assertEqual(self.look(T0 + 3), [])
+
+    def test_brain_check_is_told_when_its_numbers_change(self):
+        self.look(T0)
+        found = {"at": T0, "counts": {"orphans": 4, "secrets": 0}, "contradictions": {"state": "not checked"}}
+        self.news(brain_check=found)
+        line, = self.only("Brain check", T0 + 1)
+        self.assertIn("4 orphans", line)
+        self.assertNotIn("secrets", line)
+        self.assertIn("contradictions not checked", line)
+        self.news(brain_check=found | {"at": T0 + 7 * DAY})
+        self.assertEqual(self.only("Brain check", T0 + 7 * DAY), [])
+        self.news(brain_check=found | {"contradictions": {"state": "partly", "found": 2}})
+        self.assertIn("2 possible contradictions", self.only("Brain check", T0 + 8 * DAY)[0])
+
+    def test_a_clean_brain_and_a_broken_status_say_nothing(self):
+        self.look(T0)
+        self.news(brain_check={"counts": {"orphans": 0}, "contradictions": {"state": "checked", "found": 0}},
+                  pins={"error": "x"})
+        self.assertEqual([x for x in self.look(T0 + 1) if "Brain" in x or "changed:" in x], [])
+
+
 class SkillTests(unittest.TestCase):
     def test_hq_has_the_sections_and_files_the_watcher_names(self):
         text = (config.REPO_ROOT / "skills/hq/SKILL.md").read_text()
-        for title in hq_watch.hq_review.LESSON_SECTION, hq_watch.hq_review.MAP_SECTION:
+        for title in (hq_watch.hq_review.LESSON_SECTION, hq_watch.hq_review.MAP_SECTION,
+                      hq_watch.hq_review.CHANGED_SECTION, hq_watch.hq_review.BRAIN_SECTION):
             self.assertIn(f"\n## {title}\n", text)
         path = "skills/lock-lesson/SKILL.md"
         self.assertIn(f"~/mms-ai-stack/{path}", text)

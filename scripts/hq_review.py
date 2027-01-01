@@ -1,6 +1,6 @@
-"""Two extra lines for the watcher's report: a chat worth a lesson review, and an app map to check. No AI.
+"""Extra lines for the watcher's report: a chat to learn from, an app map to check, changed skills, the brain check. No AI.
 
-Both only ride along: the watcher asks for them when it already has news, so they never wake HQ alone.
+They only ride along: the watcher asks for them when it already has news, so they never wake HQ alone.
 A finished chat is news by itself, so a pick seldom waits long. Callers save the returned state only
 after HQ was told. hq_watch.py calls this; it is not a command.
 """
@@ -11,6 +11,7 @@ import json
 import re
 
 LESSON_SECTION, MAP_SECTION = "Lesson review", "App map check"
+CHANGED_SECTION, BRAIN_SECTION = "Changed skills and plugins", "Brain check"
 DAY = 86400
 FAILED = {"failed", "interrupted", "rolled_back"}
 FINISHED = FAILED | {"completed", "cancelled"}
@@ -94,3 +95,29 @@ def map_line(name: str, repo: str | None, head: str | None, state: dict, now: fl
             return "", state | {"head": head}
         why = f"screens changed since the app map was checked, for example {(screens or files)[0]}"
     return f"{name}: {why}. Use the hq skill, \"{MAP_SECTION}\"", {"head": head, "at": now}
+
+
+def news_lines(statuses: dict, told: dict) -> tuple[list[str], dict]:
+    """What the keepers found: third-party skills that changed, and the weekly brain check. Each once."""
+    lines, pins = [], {}
+    for computer, status in sorted(statuses.items()):
+        for row in (status.get("pins") or {}).get("changed", []):
+            pins[f"{computer}/{row['name']}"] = row["new"]
+    fresh = [key for key, new in pins.items() if told.get("pins", {}).get(key) != new]
+    if fresh:
+        lines.append(f"Skills or plugins changed: {', '.join(fresh)}. Use the hq skill, \"{CHANGED_SECTION}\"")
+    brain = told.get("brain", "")
+    for status in statuses.values():
+        found = status.get("brain_check") or {}
+        if "counts" not in found:
+            continue
+        doubt = found.get("contradictions") or {}
+        parts = [f"{n} {kind}" for kind, n in found["counts"].items() if n]
+        parts += [f"{doubt['found']} possible contradictions"] if doubt.get("found") else []
+        if parts and doubt.get("state") == "not checked":
+            parts.append("contradictions not checked")
+        now = ", ".join(parts)
+        if now and now != brain:
+            lines.append(f"Brain check: {now}. Use the hq skill, \"{BRAIN_SECTION}\"")
+        brain = now
+    return lines, {"pins": pins, "brain": brain}

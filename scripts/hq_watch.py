@@ -140,15 +140,16 @@ def tools_line(statuses: dict, old: dict, snap: dict, now: float) -> str:
     return f"Tools review: {len(rows)} items need a decision. Use the hq skill, \"Tools review\""
 
 
-def extras(projects: list[dict], snap: dict, now: float) -> list[str]:
-    """The lesson review and app map lines that are due. Notes in the snapshot what HQ is told."""
+def extras(projects: list[dict], statuses: dict, snap: dict, now: float) -> list[str]:
+    """The extra lines that are due. Notes in the snapshot what HQ is told."""
+    news, snap["news"] = hq_review.news_lines(statuses, snap["news"])
     lesson, snap["lessons"] = hq_review.lesson_line(snap["lessons"], now)
     with ThreadPoolExecutor(4) as pool:
         maps = list(pool.map(lambda p: hq_review.map_line(
             p["name"], p.get("repo"), snap["projects"][p["name"]]["branch"],
             snap["maps"].get(p["name"], {}), now, run_json), projects))
     snap["maps"] = snap["maps"] | {p["name"]: state for p, (_, state) in zip(projects, maps) if state}
-    return [line for line in [lesson, *(line for line, _ in maps)] if line]
+    return [line for line in [lesson, *(line for line, _ in maps), *news] if line]
 
 
 def check(now: float | None = None) -> dict:
@@ -166,7 +167,8 @@ def check(now: float | None = None) -> dict:
     with ThreadPoolExecutor(4) as pool:
         states = list(pool.map(lambda p: look(p, env, remote), projects))
     snap: dict = {"projects": {}, "low_disk": False, "tools": known.get("tools", {}),
-                  "lessons": known.get("lessons", {}), "maps": known.get("maps", {})}
+                  "lessons": known.get("lessons", {}), "maps": known.get("maps", {}),
+                  "news": known.get("news", {})}
     changed: list[str] = []
     for p, new in zip(projects, states):
         name, old = p["name"], known.get("projects", {}).get(p["name"], {})
@@ -198,8 +200,8 @@ def check(now: float | None = None) -> dict:
         changed.append(f"This computer: only {free:.0f} GB free. Use the tidy skill.")
     line = tools_line(statuses, known.get("tools", {}), snap, now)
     changed += [line] if line else []
-    if changed:  # these two ride along with other news and never wake HQ alone
-        changed += extras(projects, snap, now)
+    if changed:  # these ride along with other news and never wake HQ alone
+        changed += extras(projects, statuses, snap, now)
     save(base / "state" / "pending.json", snap)
     return {"changed": changed, "first": first, "projects": len(projects)}
 
