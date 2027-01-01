@@ -1,0 +1,20 @@
+{
+  "skill": "review-gate",
+  "rule": {
+    "should_min": 0.8,
+    "should_not_max": 0.1,
+    "runs": 2
+  },
+  "should": [
+    "review gate on pull request 42",
+    "The build is finished. Check the change properly before I look at it.",
+    "I want to mark pull request 17 as ready for review. Do the full check first.",
+    "The agent finished the login fix on branch fix-login. Have other models try to break it before I see it.",
+    "The export feature is built and committed. Run the tests, attack the diff with new tests, and fix only proven bugs."
+  ],
+  "should_not": [
+    "How do I write a good pull request description?",
+    "Add a CSV export button to the report page.",
+    "Write a short review of noise cancelling headphones for my blog."
+  ]
+}

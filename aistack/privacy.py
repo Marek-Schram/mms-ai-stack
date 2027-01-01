@@ -20,6 +20,12 @@ CLOUD_OK = "cloud-ok"
 _ORDER = {CLOUD_OK: 0, LOCAL_ONLY: 1, BLOCKED: 2}
 
 
+def luhn(text: str) -> bool:
+    """The checksum every real card number passes. Order and case numbers mostly fail it."""
+    digits = [int(c) for c in text if c.isdigit()][::-1]
+    return sum(digits[::2] + [sum(divmod(2 * d, 10)) for d in digits[1::2]]) % 10 == 0
+
+
 @dataclass
 class Verdict:
     level: str
@@ -38,7 +44,8 @@ class Rules:
         self.patterns = {name: re.compile(rx) for name, rx in data.get("block_patterns", {}).items()}
 
     def check_text(self, text: str) -> Verdict:
-        hits = [name for name, rx in self.patterns.items() if rx.search(text)]
+        hits = [name for name, rx in self.patterns.items()
+                if any(name != "card_number" or luhn(m.group()) for m in rx.finditer(text))]
         if hits:
             return Verdict(BLOCKED, [f"secret pattern: {h}" for h in hits])
         return Verdict(CLOUD_OK)

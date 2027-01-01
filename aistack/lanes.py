@@ -49,20 +49,30 @@ class LaneMissing(Exception):
     """The lane's program or endpoint is not on this machine. Nothing was used."""
 
 
+def _kill_tree(pid: int) -> None:
+    if os.name == "nt":  # no process groups there
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+        return
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def run_cli(cmd: list[str], timeout: int = 600) -> tuple[bool, str]:
     """Run a lane CLI in its own process group. On timeout, kill the whole group so
     no child (a stuck grep, a dev server) keeps eating RAM after the job ends."""
-    if not shutil.which(cmd[0]):
+    exe = shutil.which(cmd[0])
+    if not exe:
         raise LaneMissing(f"{cmd[0]} is not installed or not on PATH")
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            start_new_session=True)
+    if exe.lower().endswith((".cmd", ".bat")):  # cmd.exe would run parts of the prompt as commands
+        raise LaneMissing(f"{cmd[0]} is a .cmd script here, and a prompt cannot be passed to it safely")
+    proc = subprocess.Popen([exe, *cmd[1:]], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            encoding="utf-8", errors="replace", start_new_session=True)
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _kill_tree(proc.pid)
         proc.communicate()
         return False, f"timed out after {timeout}s; killed the job and its child processes"
     return proc.returncode == 0, (out if proc.returncode == 0 else out + err).strip()

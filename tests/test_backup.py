@@ -13,6 +13,7 @@ from aistack import config
 SCRIPT = config.REPO_ROOT / "scripts" / "backup.sh"
 
 
+@unittest.skipIf(os.name == "nt", "backup.sh is for Mac and Linux")
 @unittest.skipUnless(shutil.which("rsync") and shutil.which("git"), "needs rsync and git")
 class BackupTests(unittest.TestCase):
     def setUp(self):

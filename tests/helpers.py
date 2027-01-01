@@ -1,5 +1,6 @@
 """Shared test setup: every test gets its own temp data dir, never your real one."""
 
+import gc
 import os
 import tempfile
 import unittest
@@ -23,4 +24,5 @@ class TempDataTest(unittest.TestCase):
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+        gc.collect()  # closes databases a test left open; Windows cannot delete an open file
         self._tmp.cleanup()

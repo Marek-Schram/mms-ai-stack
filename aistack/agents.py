@@ -63,7 +63,7 @@ def skill_info(skills_dir: Path | None = None) -> dict[str, str]:
     """Skill folder name -> description from its SKILL.md frontmatter."""
     out = {}
     for p in sorted((skills_dir or config.REPO_ROOT / "skills").glob("*/SKILL.md")):
-        m = re.search(r"(?m)^description:\s*(.+)$", p.read_text())
+        m = re.search(r"(?m)^description:\s*(.+)$", p.read_text(encoding="utf-8"))
         out[p.parent.name] = m.group(1).strip().strip('"') if m else ""
     return out
 
@@ -182,14 +182,14 @@ def build(out_dir: Path | None = None, check: bool = False, config_dir: Path | N
         wanted.add(a.name)
         for fname, text in render(a, catalog, all_skills).items():
             path = out / a.name / fname
-            if not path.exists() or path.read_text() != text:
-                changed.append(str(path.relative_to(out.parent)))
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                changed.append(path.relative_to(out.parent).as_posix())
                 if not check:
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(text)
+                    path.write_text(text, encoding="utf-8")
     if out.exists():
         for extra in sorted(p for p in out.iterdir() if p.is_dir() and p.name not in wanted):
-            changed.append(f"{extra.relative_to(out.parent)} (not in agents.toml: delete it)")
+            changed.append(f"{extra.relative_to(out.parent).as_posix()} (not in agents.toml: delete it)")
     return changed
 
 

@@ -1,0 +1,43 @@
+# One place: HQ and what runs under it
+
+You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on every computer.
+
+| Part | What it does | Where |
+|---|---|---|
+| HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
+| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
+| Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
+| Swarm | Splits a big job, 2 builders at most per computer, 3 tries, then asks you. Ends with the review gate | `workflows/swarm.ts` |
+| Review gate | Tests, then Gemini attacks, Codex for risky parts, fixes only what a test proves | `skills/review-gate` |
+| Spare queue | Uses weekly Claude usage that would be lost. Off until you say "queue on" | `workflows/spare-queue.ts`, `scripts/spare_queue.py` |
+| Phone lab | Agents install, tap and test on the test phones. One agent per phone | `skills/phone-lab`, `scripts/phone_lock.py` |
+| Keeper | On every computer, every 30 minutes: syncs the second brain, updates this repo and its skills, checks both, and leaves a status for HQ | `workflows/keeper.ts`, `scripts/keeper.py` |
+| Health | Tells you once when the watcher, sync, update or brain search stops on any computer | `health` in `workflows/hq.ts`, `scripts/health.py` |
+| Tidy | Cleans old rebuildable caches every night. Lists big items and asks | `skills/tidy`, `scripts/tidy.py` |
+| code-map, adopt, model-check | A diagram per app part. Judge a link before you add it. Trim skills after a new model | `skills/` |
+
+## Private files in ~/hq (never in this repo)
+- `projects.json`: `localEnvironmentId`, `hqThreadId` and `projects`. The fields are in `skills/hq/SKILL.md`.
+- `queue.json`: `{"tasks": [{"id", "title", "brief", "project", "auto_ok": true, "status": "ready"}]}`. Optional: `environment`, `base`.
+- `phones.json`: each test phone, its id and the computer it is plugged into.
+- `projects.json` can also hold `"computers": {"zenbook": 72}`: hours a computer may be silent before you are told.
+- `state/`: what the watcher saw last.
+
+## How the keeper stays safe
+- **Brain:** edits are saved 2 minutes after the last change, joined with GitHub and sent. The same lines changed on two computers: nothing is merged, both versions stay, and you are told. New lines in the inbox and the decision log are kept from both sides.
+- It stops and tells you when a new line looks like a secret, or when more than 10 notes were deleted.
+- **Update:** only a clean copy on `main` moves, only forward, and only after the new version passes its own tests in a separate folder. If it does not install, the old version comes back. A bad version is skipped until a newer one comes.
+- **Undo an update:** `python3 ~/mms-ai-stack/scripts/keeper.py rollback`.
+- A skill copy that was edited by hand is left alone and reported.
+- **Status:** one file on the branch `status/<computer>` of your private brain repo. It holds chat titles, free disk space and problems. Nothing goes to this public repo.
+- The Mac mini notices when another computer goes silent. The Surface notices when the Mac mini does.
+
+## When the queue runs
+- Last 36 hours before the weekly reset: while 5% or more is left.
+- After half of the week: while use is 15 points or more behind an even pace.
+- Never with under 25% of the 5-hour session left, an old reading, or 3 results waiting for you.
+
+## Limits
+- The watcher sees chats on all computers, for the projects in `projects.json`. Other computers report every 30 minutes, so their news can be that late. T3 Code's command line cannot list projects, so a chat in a project HQ does not know stays unseen until HQ adds the project.
+- T3 Code refreshes the usage reading. If it is over 6 hours old, the queue waits.
+- iPhones ask for a person after a restart. See "Needs his hands" in the phone-lab skill.

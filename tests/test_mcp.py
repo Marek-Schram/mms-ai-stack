@@ -112,9 +112,20 @@ class McpProcessTests(TempDataTest):
     def test_note_writes_tagged_line(self):
         r = self.tool("brain_note", {"text": "Prefers aisle seats", "stated": True})
         self.assertFalse(r["isError"])
-        self.assertIn("- Prefers aisle seats [src: test | stated]", (self.brain / "inbox/inbox.md").read_text())
+        self.assertRegex((self.brain / "inbox/inbox.md").read_text(),
+                         r"- Prefers aisle seats \[src: test \d{4}-\d{2}-\d{2} \| stated\]\n")
         again = self.tool("brain_note", {"text": "prefers aisle seats", "stated": False})
         self.assertTrue(again["isError"])
+
+    def test_raw_utf8_from_a_client_is_saved_unbroken(self):
+        text = "Likes the caf\u00e9 \u201cU\u0161\u00e1k\u201d \u2192 Brno"
+        msg = {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {
+            "name": "brain_note", "arguments": {"text": text, "stated": True}, "_meta": META}}
+        self.srv.p.stdin.flush()
+        self.srv.p.stdin.buffer.write(json.dumps(msg, ensure_ascii=False).encode("utf-8") + b"\n")
+        self.srv.p.stdin.buffer.flush()
+        self.assertFalse(json.loads(self.srv.p.stdout.readline())["result"]["isError"])
+        self.assertIn(text, (self.brain / "inbox/inbox.md").read_text(encoding="utf-8"))
 
     def test_bad_arguments_and_unknown_tool(self):
         self.assertEqual(self.srv.call("tools/call", {"name": "brain_search", "arguments": {},
@@ -142,7 +153,8 @@ class NoteTests(TempDataTest):
         self.assertFalse(add_note(self.brain, "x", "Bad Src!", True)[0])
         ok, _ = add_note(self.brain, "two\nlines", "cli", True)
         self.assertTrue(ok)  # joined to one line
-        self.assertIn("- two lines [src: cli | stated]", (self.brain / "inbox/inbox.md").read_text())
+        self.assertRegex((self.brain / "inbox/inbox.md").read_text(),
+                         r"- two lines \[src: cli \d{4}-\d{2}-\d{2} \| stated\]\n")
 
     def test_matches_existing_tagged_line_as_duplicate(self):
         self.assertFalse(add_note(self.brain, "Short answers first.", "cli", True, rel_path="core/preferences.md")[0])

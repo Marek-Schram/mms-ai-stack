@@ -19,18 +19,18 @@
 #   enabled       false = router skips it
 
 [lanes.claude-code]
-plan = "Claude Pro"
+plan = "Claude Max"
 kind = "cli"
 command = ["claude", "-p", "{prompt}"]
 privacy = "cloud"
 strengths = ["code", "debug", "refactor", "plan"]
 rank = 1
 window_hours = 5
-cap_low = 45
-cap_high = 45
+cap_low = 225
+cap_high = 225
 cap_source = "official-estimate"
-cap_url = "https://support.claude.com/en/articles/8324991-about-claude-s-pro-plan-usage"
-cap_note = "About 45 short messages per 5 hours, shared with claude.ai. Weekly caps may apply. Code jobs use more."
+cap_url = "https://support.claude.com/en/articles/11049741-what-is-the-max-plan"
+cap_note = "Anthropic says Max is five times Pro (checked Dec 31, 2026), and Pro was about 45 short messages per 5 hours. The real meter is `t3 usage limits`."
 terms = "allowed"
 terms_url = "https://code.claude.com/docs/en/legal-and-compliance"
 terms_note = "Your own login in the unmodified Claude Code binary is allowed. The token in any other tool is not."

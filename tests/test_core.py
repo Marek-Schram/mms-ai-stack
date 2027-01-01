@@ -172,6 +172,10 @@ class RouterTests(TempDataTest):
         self.clock = Clock()
         self.led = Ledger(self.tmp / "u.db", now=self.clock)
 
+    def tearDown(self):
+        self.led.close()
+        super().tearDown()
+
     def route(self, text, level=CLOUD_OK, **kw):
         return choose(text, self.cfg, self.led, Verdict(level), **kw)
 
@@ -194,14 +198,14 @@ class RouterTests(TempDataTest):
         self.assertIsNone(self.route("x", level=BLOCKED).lane)
 
     def test_full_lane_is_skipped(self):
-        for _ in range(45):
+        for _ in range(self.cfg["lanes"]["claude-code"]["cap_low"]):
             self.led.log("claude-code")
         d = self.route("fix this bug")
         self.assertNotEqual(d.lane, "claude-code")
         self.assertIn("claude-code", d.skipped)
 
     def test_lane_over_soft_limit_loses_to_fresh_lane(self):
-        for _ in range(40):  # 40/45 = 89%, over soft, under hard
+        for _ in range(int(self.cfg["lanes"]["claude-code"]["cap_low"] * 0.89)):  # over soft, under hard
             self.led.log("claude-code")
         self.assertEqual(self.route("fix this bug").lane, "codex")
 

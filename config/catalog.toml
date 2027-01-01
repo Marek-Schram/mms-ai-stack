@@ -35,7 +35,7 @@ note = "GitHub's hosted MCP needs your own OAuth app in Hermes, so gh is the Git
 
 [cli.claude]
 purpose = "Claude Code lane for hard code jobs (aistack run picks it)"
-plan = "Claude Pro"
+plan = "Claude Max"
 note = "allowed only as the unmodified claude CLI with your own login; never through a proxy"
 
 [cli.codex]
@@ -59,6 +59,14 @@ plan = "free, local"
 note = "Hermes Desktop can install llama.cpp itself: Settings, Providers, Local Models"
 
 # Skills that live outside this public repo. Install them from their source.
+[skill.council]
+purpose = "Ask Gemini or Codex for a blind review from inside Claude Code. The review-gate skill uses it"
+source = "https://github.com/chaseai-yt/council (skills/council, read at e254e9c). It sends the brief to that AI's cloud"
+
+[skill.t3-workflows]
+purpose = "How to write and run T3 Code workflows. Used to edit workflows/*.ts"
+source = "https://github.com/pingdotgg/t3code (skills/t3-workflows)"
+
 [skill.taste-log]
 purpose = "Log each correction Marek makes, and check past ones before a first draft"
 source = "second-brain repo (private): skills/taste-log/install-taste-log.sh"

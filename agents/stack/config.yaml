@@ -18,7 +18,14 @@
       "~/.agents/skills"
     ],
     "disabled": [
-      "aistack-app-map"
+      "aistack-adopt",
+      "aistack-app-map",
+      "aistack-code-map",
+      "aistack-hq",
+      "aistack-model-check",
+      "aistack-phone-lab",
+      "aistack-review-gate",
+      "aistack-tidy"
     ]
   },
   "tools": {

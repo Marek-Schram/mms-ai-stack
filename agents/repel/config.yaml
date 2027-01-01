@@ -28,7 +28,14 @@
       "~/.agents/skills"
     ],
     "disabled": [
-      "aistack-plan-usage"
+      "aistack-adopt",
+      "aistack-code-map",
+      "aistack-hq",
+      "aistack-model-check",
+      "aistack-phone-lab",
+      "aistack-plan-usage",
+      "aistack-review-gate",
+      "aistack-tidy"
     ]
   },
   "tools": {

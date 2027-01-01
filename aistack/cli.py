@@ -7,13 +7,14 @@ from that list, so add new commands there.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
 from pathlib import Path
 
-from . import agents, config, doctor, index_gen, lanes, proxy, setup, toolbox, trim
-from .brain import BrainIndex, add_note, build_context
+from . import agents, config, doctor, index_gen, lanes, notes, proxy, setup, toolbox, trim, upkeep
+from .brain import BrainIndex, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
 from .usage import Ledger
@@ -21,7 +22,8 @@ from .usage import Ledger
 COMMANDS = [
     ("search", "search the second brain (SQLite full-text)"),
     ("context", "build a context pack for a task: core notes + best hits, privacy-checked"),
-    ("note", "save one tagged fact to the second-brain inbox (refuses secrets and duplicates)"),
+    ("note", "save one tagged, dated fact to the second-brain inbox, or a decision to its log (refuses secrets and duplicates)"),
+    ("brain", "check the second brain for stale, broken or duplicate notes, or list every note (read-only)"),
     ("privacy", "check text or a file: cloud-ok, local-only or blocked"),
     ("route", "pick the best lane for a job (no run)"),
     ("run", "route and run a job; dry run unless --yes"),
@@ -29,7 +31,7 @@ COMMANDS = [
     ("trim", "cut wasted tokens from a prompt and show the saving"),
     ("doctor", "health check for this machine; --tools lists MCP servers, skills, plugins and CLIs with a plan (read-only)"),
     ("proxy", "write a terms-safe CLIProxyAPI config, or check an existing one"),
-    ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills into a harness"),
+    ("setup", "write one Hermes agent per project, print Hermes or MCP config, or copy the skills or T3 Code workflows"),
     ("mcp", "run the MCP server (stdio) so any harness can use brain, router and usage tools"),
     ("index", "rewrite INDEX.md from the code (--check for CI)"),
 ]
@@ -209,7 +211,7 @@ def cmd_proxy(a):
         if a.out:
             out = Path(os.path.expanduser(a.out))
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(text)
+            out.write_text(text, encoding="utf-8")
             os.chmod(out, 0o600)
             print(f"wrote {out} (mode 600)")
         else:
@@ -217,7 +219,7 @@ def cmd_proxy(a):
         return 0
     findings = []
     if a.config:
-        findings += proxy.check_config_text(Path(os.path.expanduser(a.config)).read_text(), a.config)
+        findings += proxy.check_config_text(Path(os.path.expanduser(a.config)).read_text(encoding="utf-8"), a.config)
     findings += proxy.check_auth_dir(Path(os.path.expanduser(a.auth_dir)))
     for f in findings:
         print(f"[{f.status}] {f.where}: {f.channel}: {f.why} {f.source}")
@@ -227,9 +229,26 @@ def cmd_proxy(a):
 
 
 def cmd_note(a):
-    ok, why = add_note(config.brain_path(), a.text, a.src, a.stated, rel_path=a.file)
+    ok, why = notes.save(config.brain_path(), a.text, a.src, a.stated, a.kind, a.replaces, a.file)
     print(why)
     return 0 if ok else 1
+
+
+def cmd_brain(a):
+    root = config.brain_path()
+    try:
+        if a.action == "check":
+            found = upkeep.check(root)
+            _print({k: [f.__dict__ for f in v] for k, v in found.items()} if a.json else upkeep.check_text(found),
+                   a.json)
+            return 0
+        rows = upkeep.list_notes(root)
+    except FileNotFoundError as exc:
+        print(exc)
+        return 1
+    _print(rows if a.json else "\n".join(
+        f"{r['path']}  {r['title'] or '(private)'}  [{r['privacy']}]  {r['changed'] or '-'}" for r in rows), a.json)
+    return 0
 
 
 def cmd_setup(a):
@@ -254,6 +273,10 @@ def cmd_setup(a):
     if a.action == "mcp":
         for h in ([a.harness] if a.harness else setup.HARNESSES):
             print(f"## {h}\n{setup.mcp_config(h)}")
+        return 0
+    if a.action == "workflows":
+        written = setup.sync_workflows(Path(os.path.expanduser(a.dest)) if a.dest else None)
+        print("\n".join(f"wrote {p}" for p in written) or "workflows already up to date")
         return 0
     targets = [a.target] if a.target else list(setup.TARGETS)
     for t in targets:
@@ -353,11 +376,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("text")
     s.add_argument("--src", default="cli", help="tool that learned it, e.g. hermes")
     s.add_argument("--stated", action="store_true", help="Marek said it (default: inferred)")
-    s.add_argument("--file", default="inbox/inbox.md", help="brain file, default inbox/inbox.md")
+    s.add_argument("--file", help="brain file for a fact, default inbox/inbox.md")
+    s.add_argument("--kind", choices=notes.KINDS, default="fact", help="decision: goes on top of decisions/log.md")
+    s.add_argument("--replaces", help="decision: words in exactly one old decision, which is marked replaced and kept")
     s.set_defaults(fn=cmd_note)
 
+    s = sub.add_parser("brain", help=helps["brain"])
+    s.add_argument("action", choices=["check", "list"])
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_brain)
+
     s = sub.add_parser("setup", help=helps["setup"])
-    s.add_argument("action", choices=["agents", "hermes", "mcp", "skills"])
+    s.add_argument("action", choices=["agents", "hermes", "mcp", "skills", "workflows"])
     s.add_argument("--check", action="store_true", help="agents: exit 1 if agents/ is stale (CI)")
     s.add_argument("--harness", choices=list(setup.HARNESSES), help="mcp: one harness (default all)")
     s.add_argument("--target", choices=list(setup.TARGETS), help="skills: one target (default all)")
@@ -374,7 +404,15 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _use_utf8() -> None:
+    """Windows pipes default to an old code page, which breaks accents in notes and MCP messages."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _use_utf8()
     args = build_parser().parse_args(argv)
     if args.cmd == "usage" and args.action in ("log", "report", "calibrate") and not args.lane:
         print("usage log/report/calibrate needs a lane name")

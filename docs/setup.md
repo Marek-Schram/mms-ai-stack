@@ -23,6 +23,7 @@ git clone https://github.com/Marek-Schram/second-brain.git ~/second-brain   # sk
 cd ~/mms-ai-stack && scripts/install.sh && aistack setup skills
 ```
 Check: `aistack doctor` prints `status: OK`. On the Zenbook, do this inside WSL.
+`install.sh` needs Python 3.11 or newer. If pip refuses a user install (Ubuntu, WSL, Homebrew), it uses a venv at `~/.venvs/aistack` and links `aistack` into `~/.local/bin`. If Python is too old, it prints the fix and stops.
 
 ## 2. MCP servers in T3 Code (each machine)
 `aistack setup mcp --harness t3code` prints three parts:
@@ -34,7 +35,7 @@ Check: in a new thread, ask "use brain_search to find my Repel beta status". It 
 If T3 Code says `aistack` is not found, put the full path from `command -v aistack` in `config/catalog.toml`.
 
 ## 3. Plan sign-ins (your step, each machine)
-Settings, Providers: sign in to Claude (Claude Pro), Codex (ChatGPT Plus) and Antigravity (Google AI Pro).
+Settings, Providers: sign in to Claude (Claude Max), Codex (ChatGPT Plus) and Antigravity (Google AI Pro).
 Check: Usage, Limits shows all three plans.
 
 ## 4. Tailscale and the Zenbook's WSL
@@ -75,5 +76,12 @@ Check: `scripts/backup.sh logs` prints `copied ...`, and the server shows the fo
 ## 8. Tools review (each machine, once a month)
 Paste the prompt in `docs/toolbox.md`. It lists every MCP server, skill, plugin and CLI here and proposes what to keep. It changes nothing without your yes.
 
-## 9. Smoke test (each machine)
+## 9. HQ, workflows and the queue (Mac mini only)
+Follow `docs/one-place.md`. Workflows must be on: Settings, Labs, Workflows. Then:
+```bash
+aistack setup workflows
+```
+Check: `t3 workflow start needs-you --key test-1 --input '{"project":"Test","question":"Does this reach you?","choices":["Yes"]}'` shows under Workflows, Needs you.
+
+## 10. Smoke test (each machine)
 `scripts/smoke.sh` writes `smoke-report.txt`. Send me that file.
