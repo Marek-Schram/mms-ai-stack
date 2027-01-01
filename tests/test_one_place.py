@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -28,8 +29,9 @@ def script(name):
 
 
 hq_watch, tidy = map(script, ("hq_watch", "tidy"))
-POSIX = os.name != "nt"  # these two lock with fcntl and run on the Mac mini, which has HQ and the phones
-spare_queue, phone_lock = map(script, ("spare_queue", "phone_lock")) if POSIX else (None, None)
+POSIX = os.name != "nt"  # the queue locks with fcntl and runs on the Mac mini, with HQ
+spare_queue = script("spare_queue") if POSIX else None
+phone_lock = script("phone_lock")  # every computer: a phone can be plugged in anywhere
 
 
 class TempHome(unittest.TestCase):
@@ -246,7 +248,6 @@ class TidyTests(TempHome):
         self.assertTrue(old.exists())
 
 
-@unittest.skipUnless(POSIX, "phone locks live on the Mac the phones are plugged into")
 class PhoneTests(TempHome):
     def test_one_agent_at_a_time(self):
         self.assertTrue(phone_lock.take("a32", "one")[0])
@@ -259,6 +260,11 @@ class PhoneTests(TempHome):
     def test_a_dead_agents_lock_ends(self):
         phone_lock.take("a32", "one", minutes=-1)
         self.assertTrue(phone_lock.take("a32", "two")[0])
+
+    def test_only_one_of_many_at_the_same_moment_gets_the_phone(self):
+        tool = str(Path(phone_lock.__file__))
+        runs = [subprocess.Popen([sys.executable, tool, "take", "a32", f"agent{i}"], stdout=subprocess.DEVNULL) for i in range(8)]
+        self.assertEqual(sorted(r.wait() for r in runs), [0] + [1] * 7)
 
 
 class SyncTests(TempHome):
