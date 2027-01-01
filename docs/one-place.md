@@ -6,7 +6,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 |---|---|---|
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
 | Board | One page with your open decisions, then each project: what you asked and what happened. The buttons answer HQ. No AI | http://127.0.0.1:4747 on the Mac mini, `board/`, `scripts/hq_board.py`, `scripts/board_data.py` |
-| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
+| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours. With other news it may add one finished chat a day to learn from, and once a week per project an app map to check (GitHub projects only, judged by file names) | `workflows/hq.ts`, `scripts/hq_watch.py`, `scripts/hq_review.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
 | Swarm | Splits a big job. A part can wait for another part and then starts from its work. 2 builders at most per computer, 3 tries, then asks you. A script runs the tests on the exact commit, so a builder cannot just say they passed. Work on another computer is marked "relayed, not proven". Ends with the review gate | `workflows/swarm.ts`, `scripts/proof.py` |
 | Review gate | Tests, then Gemini attacks, Codex for risky parts, fixes only what a test proves | `skills/review-gate` |

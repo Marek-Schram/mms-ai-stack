@@ -8,6 +8,7 @@ Reads ~/hq/projects.json (private, never in this repo). Looks at T3 Code threads
 computer, chats on the other computers (from the status each keeper leaves, see keeper.py),
 GitHub pull requests and branches, free disk space and the weekly tools review. It also reports a project
 that is "active" but has been quiet for QUIET_HOURS, once per quiet stretch, so work goes on.
+When there is news, it may add a lesson review and an app map check (hq_review.py).
 A source that fails keeps its last known state, so an outage never looks like a change.
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hq_review
 import keeper
 
 STATUS_HOURS = 3  # an older status from another computer says nothing about now
@@ -75,8 +77,8 @@ def remote_chats(statuses: dict, now: float) -> dict[str, dict]:
 
 
 def look(project: dict, local_env: str, remote: dict | None = None) -> dict:
-    """The current state of one project: {"threads": .., "prs": .., "branch": .., "unread": [env]}."""
-    out: dict = {"threads": {}, "prs": None, "branch": None, "unread": []}
+    """The current state of one project: {"threads": .., "prs": .., "branch": .., "unread": [env], "settled": ..}."""
+    out: dict = {"threads": {}, "settled": {}, "prs": None, "branch": None, "unread": []}
     for place in project.get("places", []):
         env, pid = place.get("environmentId"), place.get("projectId")
         where = (remote or {}).get(env)
@@ -88,10 +90,11 @@ def look(project: dict, local_env: str, remote: dict | None = None) -> dict:
             out["unread"].append(env)
             continue
         for t in rows:
-            if not t.get("parentThreadId") and not t.get("settled"):
-                out["threads"][t["threadId"]] = {"title": t.get("title", ""), "state": thread_state(t), "env": env}
+            if not t.get("parentThreadId"):
+                chat = {"title": t.get("title", ""), "state": thread_state(t), "env": env}
+                out["settled" if t.get("settled") else "threads"][t["threadId"]] = chat
                 if where:
-                    out["threads"][t["threadId"]]["on"] = where["name"]
+                    chat["on"] = where["name"]
     repo = project.get("repo")
     if repo:
         prs = run_json(["gh", "pr", "list", "-R", repo, "--limit", "50", "--json",
@@ -137,6 +140,17 @@ def tools_line(statuses: dict, old: dict, snap: dict, now: float) -> str:
     return f"Tools review: {len(rows)} items need a decision. Use the hq skill, \"Tools review\""
 
 
+def extras(projects: list[dict], snap: dict, now: float) -> list[str]:
+    """The lesson review and app map lines that are due. Notes in the snapshot what HQ is told."""
+    lesson, snap["lessons"] = hq_review.lesson_line(snap["lessons"], now)
+    with ThreadPoolExecutor(4) as pool:
+        maps = list(pool.map(lambda p: hq_review.map_line(
+            p["name"], p.get("repo"), snap["projects"][p["name"]]["branch"],
+            snap["maps"].get(p["name"], {}), now, run_json), projects))
+    snap["maps"] = snap["maps"] | {p["name"]: state for p, (_, state) in zip(projects, maps) if state}
+    return [line for line in [lesson, *(line for line, _ in maps)] if line]
+
+
 def check(now: float | None = None) -> dict:
     now = now or time.time()
     base = hq_dir()
@@ -151,11 +165,12 @@ def check(now: float | None = None) -> dict:
     remote = remote_chats(statuses, now)
     with ThreadPoolExecutor(4) as pool:
         states = list(pool.map(lambda p: look(p, env, remote), projects))
-    snap: dict = {"projects": {}, "low_disk": False, "tools": known.get("tools", {})}
+    snap: dict = {"projects": {}, "low_disk": False, "tools": known.get("tools", {}),
+                  "lessons": known.get("lessons", {}), "maps": known.get("maps", {})}
     changed: list[str] = []
     for p, new in zip(projects, states):
         name, old = p["name"], known.get("projects", {}).get(p["name"], {})
-        unread = new.pop("unread")
+        unread, settled = new.pop("unread"), new.pop("settled")
         for tid, t in (old.get("threads") or {}).items():
             if t.get("env", env) in unread:
                 new["threads"].setdefault(tid, t)
@@ -164,7 +179,9 @@ def check(now: float | None = None) -> dict:
         for key in ("prs", "branch"):
             if new[key] is None:
                 new[key] = old.get(key)
-        lines = [] if first else compare(name, old if not old else {"envs": [env]} | old, new)
+        old = old and {"envs": [env]} | old
+        lines = [] if first else compare(name, old, new)
+        snap["lessons"] = hq_review.add_picks(snap["lessons"], name, hq_review.finished(old, new, settled))
         busy = any(t["state"] == "working" for t in (new["threads"] or {}).values())
         new["quiet_since"] = None if busy or lines else (old.get("quiet_since") or now)
         new["nudged"] = bool(old.get("nudged")) if new["quiet_since"] else False
@@ -181,6 +198,8 @@ def check(now: float | None = None) -> dict:
         changed.append(f"This computer: only {free:.0f} GB free. Use the tidy skill.")
     line = tools_line(statuses, known.get("tools", {}), snap, now)
     changed += [line] if line else []
+    if changed:  # these two ride along with other news and never wake HQ alone
+        changed += extras(projects, snap, now)
     save(base / "state" / "pending.json", snap)
     return {"changed": changed, "first": first, "projects": len(projects)}
 
