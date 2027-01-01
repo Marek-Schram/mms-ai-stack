@@ -1,0 +1,20 @@
+{
+  "skill": "hq",
+  "rule": {
+    "should_min": 0.8,
+    "should_not_max": 0.1,
+    "runs": 2
+  },
+  "should": [
+    "status",
+    "What's going on across all my projects right now?",
+    "HQ watcher: 1 change. Pull request 12 in the web shop project went from draft to ready.",
+    "New work for the recipe app: add a dark mode switch to the settings page. Get an agent on it and tell me when it is done.",
+    "Which of my agents are waiting for me, and what do they need?"
+  ],
+  "should_not": [
+    "What does HTTP status code 409 mean?",
+    "Rename the variable proj to project in this line: proj = load(path)",
+    "Write a two-line project description for a recipe app's README."
+  ]
+}
