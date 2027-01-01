@@ -1,0 +1,7 @@
+/var/log/net-health.log {
+    monthly
+    rotate 12
+    missingok
+    notifempty
+    compress
+}

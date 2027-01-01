@@ -292,7 +292,7 @@ class WorkflowFileTests(unittest.TestCase):
             text = f.read_text()
             self.assertNotRegex(text, r'from "(?!node:)', f.name)
             names += re.findall(r'\bworkflow\(\s*"([^"]+)"', text)
-        self.assertEqual(sorted(set(names)), ["health", "hq-watch", "keeper", "keeper-alert", "needs-you", "server-watch", "spare-queue", "swarm", "tidy"])
+        self.assertEqual(sorted(set(names)), ["dns-mirror", "health", "hq-watch", "keeper", "keeper-alert", "needs-you", "server-watch", "spare-queue", "swarm", "tidy"])
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_files_parse(self):

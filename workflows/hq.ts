@@ -1,6 +1,6 @@
 // HQ's workflows: hq-watch (every 30 minutes, no AI unless something changed), needs-you
 // (the one way a question or a "done" note reaches Marek), health (tells him once when a part of
-// the setup stops working), server-watch (tells him when the home server is down) and tidy
+// the setup stops working), server-watch (tells him when a DNS server is down), dns-mirror (copies Pi-hole's rules to the second DNS server) and tidy
 // (cleans old caches).
 // Private data stays in ~/hq. Installed by `aistack setup workflows`.
 import { execFile } from "node:child_process";
@@ -98,7 +98,7 @@ workflow(
       project: "AI system",
       question: alerts.join(". "),
       choices: ["OK, I will look"],
-      details: "Devices that use its DNS can lose internet until it is back. You get one alert per outage.",
+      details: "Devices can lose internet while a DNS server is down. docs/machines/server.md says what to do. You get one alert per outage.",
     };
     yield* step(
       "tell-marek",
@@ -108,6 +108,14 @@ workflow(
       ),
     );
     yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/server_watch.py`, "ack"]).pipe(Effect.asVoid));
+  }),
+);
+
+workflow(
+  "dns-mirror",
+  { version: 1, payload: Tick, triggers: [every("24 hours")], concurrency: 1 },
+  Effect.fn(function* () {
+    yield* step("copy", { returns: Schema.String }, run(python, [`${scripts}/dns_mirror.py`]));
   }),
 );
 
