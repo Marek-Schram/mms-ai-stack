@@ -337,6 +337,19 @@ class StatusTests(Repos):
         self.assertEqual(keeper.hq_silent(hq, 90001), "")
         self.assertTrue(keeper.hq_silent(hq, 90000 + 7 * 3600))
 
+    def test_no_connection_does_not_make_hq_look_silent(self):
+        keeper.publish(self.a, "mac", {"machine": "mac", "roles": ["hq"], "at": LATER - 12 * 3600})
+        self.assertIn("mac", keeper.fetch_statuses(self.b))
+        idle = dict(brain_sync="x", stack_update="x", skills_check="x", search_check="x", tools_review={})
+        with mock.patch.object(keeper, "machine", return_value=("b", ["hq-backup"], self.b)), \
+             mock.patch.multiple(keeper, **{k: mock.Mock(return_value=v) for k, v in idle.items()}):
+            (self.tmp / "origin").rename(self.tmp / "away")
+            out = keeper.run(LATER)
+            self.assertEqual(out["alert"], "")
+            self.assertIn("cannot get the statuses", out["problems"]["status"])
+            (self.tmp / "away").rename(self.tmp / "origin")
+            self.assertIn("not reported for 12 hours", keeper.run(LATER)["alert"])
+
 
 class HealthTests(Repos):
     def setUp(self):
@@ -347,7 +360,7 @@ class HealthTests(Repos):
         (state / "known.json").write_text("{}")
         self.now = time.time()
         self.status = {"at": self.now, "problems": {}}
-        patch = mock.patch.object(health.keeper, "fetch_statuses", side_effect=lambda _r: {"pc": self.status})
+        patch = mock.patch.object(health.keeper, "fetch_statuses", side_effect=lambda _r, fresh: {"pc": self.status})
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -356,6 +369,13 @@ class HealthTests(Repos):
         if ack:
             health.ack()
         return out
+
+    def test_no_connection_raises_no_alarm(self):
+        self.status = {"at": 0, "problems": {}}
+        with mock.patch.object(health.keeper, "fetch_statuses", side_effect=keeper.Problem("offline")):
+            self.assertEqual([self.check(), self.check()], [[], []])
+        self.assertEqual(self.check(), [])
+        self.assertEqual(len(self.check()), 1)
 
     def test_a_problem_is_told_once_and_again_only_after_it_was_gone(self):
         bad, good = {"at": self.now, "problems": {"brain sync": "conflict"}}, self.status

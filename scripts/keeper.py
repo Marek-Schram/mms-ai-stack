@@ -346,9 +346,13 @@ def environment_id() -> str:
         return ""
 
 
-def fetch_statuses(repo: Path) -> dict[str, dict]:
-    """The newest status of every computer, from the brain repo's status branches."""
-    call(["git", "fetch", "--quiet", "--prune", "origin", "+refs/heads/status/*:refs/status/*"], cwd=repo)
+def fetch_statuses(repo: Path, fresh: bool = False) -> dict[str, dict]:
+    """The newest status of every computer, from the brain repo's status branches. Without a
+    connection these are the last ones seen. Pass fresh=True to get a Problem instead: old
+    statuses must not make a working computer look silent."""
+    got = call(["git", "fetch", "--quiet", "--prune", "origin", "+refs/heads/status/*:refs/status/*"], cwd=repo)
+    if fresh and got.returncode:
+        raise Problem(f"cannot get the statuses: {got.stderr.strip()[:200]}")
     out = {}
     for ref in git(repo, "for-each-ref", "--format=%(refname)", "refs/status", ok=False).splitlines():
         try:
@@ -463,7 +467,7 @@ def run(now: float | None = None) -> dict:
     status["tools"] = tools_review(now)
     alert = ""
     try:
-        statuses = fetch_statuses(brain)
+        statuses = fetch_statuses(brain, fresh=True)
         if "hq" in roles:
             status["places"] = places = hq_places()
         else:

@@ -48,7 +48,11 @@ def check(now: float | None = None) -> dict:
     base = hq_watch.hq_dir()
     projects = hq_watch.load(base / "projects.json", {})
     known = base / "state" / "known.json"
-    found = problems(keeper.fetch_statuses(keeper.machine()[2]), known.stat().st_mtime if known.exists() else None,
+    try:
+        statuses = keeper.fetch_statuses(keeper.machine()[2], fresh=True)
+    except keeper.Problem:
+        return {"alerts": []}  # no connection here says nothing about the other computers
+    found = problems(statuses, known.stat().st_mtime if known.exists() else None,
                      projects.get("computers", STALE_HOURS), now)
     old = hq_watch.load(base / "state" / "health.json", {})
     new = {}
