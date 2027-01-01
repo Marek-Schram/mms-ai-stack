@@ -1,0 +1,15 @@
+# /etc/systemd/network/05-wifi-backup.network: used only when the cable is down (higher metric).
+[Match]
+Name=WIFI_INTERFACE
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[DHCPv4]
+RouteMetric=600
+UseDNS=no

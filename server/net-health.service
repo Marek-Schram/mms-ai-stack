@@ -1,0 +1,13 @@
+[Unit]
+Description=Check the network parts and repair the one that failed
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/net-health/net_health.py run
+TimeoutStartSec=240
+Nice=10
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

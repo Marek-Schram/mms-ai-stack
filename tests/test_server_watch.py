@@ -54,6 +54,25 @@ class ServerWatchTests(unittest.TestCase):
         self.check()
         self.assertIn("is on, but its DNS", self.check()[0])
 
+    def report(self, **over):
+        data = {"at": 1e9, "failed": [], "parts": {}} | over
+        return mock.patch.object(watch.subprocess, "run", return_value=mock.Mock(stdout=json.dumps(data)))
+
+    def test_it_passes_on_what_the_server_says_about_itself(self):
+        (Path(os.environ["HQ_DIR"]) / "servers.json").write_text(json.dumps({"home server": {"ip": "192.0.2.1", "report": ["x"]}}))
+        self.dns = True
+        with self.report():
+            self.assertEqual(watch.check(1e9), {"alerts": []})
+        for over, text in (({"failed": ["cable"], "parts": {"cable": {"fails": 3}}}, "this part fails: cable"),
+                           ({"at": 1e9 - 3600}, "stopped checking itself"), ({"at": None}, "does not send its report")):
+            with self.report(**over):
+                watch.check(1e9)
+                self.assertIn(text, watch.check(1e9)["alerts"][0])
+            with self.report():
+                watch.check(1e9)
+        with self.report(failed=["cable"], parts={"cable": {"fails": 1}}):  # a blip is not news
+            self.assertEqual([watch.check(1e9), watch.check(1e9)], [{"alerts": []}] * 2)
+
     def test_no_internet_here_is_not_the_servers_fault(self):
         self.net = False
         self.assertEqual([self.check(), self.check(), self.check()], [[], [], []])

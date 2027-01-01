@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Does the home server still work? It answers DNS for every device, so its silence breaks them all.
+"""Do the DNS servers still work, and is the home server healthy? Without DNS every device breaks.
 
   server_watch.py check   print {"alerts": [...]}: servers that just went down, once per outage
   server_watch.py ack     he was told: do not repeat these
 
-Reads ~/hq/servers.json: {"home server": "100.64.0.1"}. Asks each address a real DNS question. Uses
+Reads ~/hq/servers.json: {"home server": "100.64.0.1"}, or {"ip": "100.64.0.1", "report": ["ssh", ...]}
+to also read the server's own check (server/net_health.py). Asks each address a real DNS question. Uses
 addresses only, so it works when names do not. Down means 2 failed checks in a row. When this
 computer itself has no internet, the check counts nothing.
 """
@@ -14,6 +15,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -57,21 +59,39 @@ def online() -> bool:
     return any(reachable(*place) for place in OUTSIDE)
 
 
+def trouble(report: list[str], now: float) -> str:
+    """What the server's own check says is broken, or "". DNS can work while the cable is dead."""
+    try:
+        r = subprocess.run([*report, "health"], capture_output=True, text=True, timeout=30)
+        data = json.loads(r.stdout)
+        if now - data["at"] > 900:
+            return "stopped checking itself"
+        parts = [name for name in data["failed"] if data["parts"][name]["fails"] >= 3]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return "does not send its report"
+    return f"works, but this part fails: {', '.join(parts)}" if parts else ""
+
+
 def check(now: float | None = None) -> dict:
     now = now or time.time()
     base = hq_watch.hq_dir()
     path = base / "state" / "servers.json"
     old = hq_watch.load(path, {})
     new = {}
-    for name, ip in hq_watch.load(base / "servers.json", {}).items():
+    for name, entry in hq_watch.load(base / "servers.json", {}).items():
+        ip, report = (entry["ip"], entry.get("report")) if isinstance(entry, dict) else (entry, None)
         if dns_answers(ip):
-            continue
-        if not online():
+            why = trouble(report, now) if report else ""
+            if not why:
+                continue
+            name += " (report)"  # its own alert, apart from a full outage
+        elif not online():
             return {"alerts": []}
+        else:
+            why = "is on, but its DNS does not answer" if reachable(ip, 22) else "is off or not reachable"
         was = old.get(name, {"since": now, "seen": 0, "told": False})
-        why = "is on, but its DNS (Pi-hole) does not answer" if reachable(ip, 22) else "is off or not reachable"
         since = time.strftime("%H:%M", time.localtime(was["since"]))
-        new[name] = was | {"seen": was["seen"] + 1, "text": f"Your {name} {why} since about {since}"}
+        new[name] = was | {"seen": was["seen"] + 1, "text": f"Your {name.removesuffix(' (report)')} {why} (since about {since})"}
     hq_watch.save(path, new)
     return {"alerts": [v["text"] for v in new.values() if v["seen"] >= CHECKS and not v["told"]]}
 
