@@ -5,7 +5,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 | Part | What it does | Where |
 |---|---|---|
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
-| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
+| Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours. With other news it may add one finished chat a day to learn from, and once a week per project an app map to check (GitHub projects only, judged by file names) | `workflows/hq.ts`, `scripts/hq_watch.py`, `scripts/hq_review.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
 | Swarm | Splits a big job, 2 builders at most per computer, 3 tries, then asks you. Ends with the review gate | `workflows/swarm.ts` |
 | Review gate | Tests, then Gemini attacks, Codex for risky parts, fixes only what a test proves | `skills/review-gate` |

@@ -8,8 +8,8 @@ disable-model-invocation: true
 
 Input: a mistake the owner names, or "this session". Output: at most one new check, proved on the real mistake.
 
-1. **Find it twice.** Search `git log`, open PR comments and past sessions for the same kind of mistake. Seen once: say so
-   and stop. Write no rule for a one-off.
+1. **Find it twice.** Search `git log`, open PR comments, past sessions and `core/corrections.md` in the second brain
+   (its `x` counts repeats) for the same kind of mistake. Seen once: say so and stop. Write no rule for a one-off.
 2. **Pick the first level that works.**
    1. Change the code so the mistake cannot be written: one owner for the state, one way to do the task, a stricter type.
    2. A lint rule, or a rule in `tools/guards.json`. The message names the function or file to use instead.
