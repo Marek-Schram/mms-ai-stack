@@ -24,31 +24,54 @@ const Result = Schema.Struct({
   alert: Schema.String,
 });
 
-workflow(
-  "keeper",
-  { version: 1, payload: Tick, triggers: [every("30 minutes")], concurrency: 1, asks: { alert: "HQ is silent" } },
-  Effect.fn(function* () {
-    const result = yield* step(
-      "run",
-      { returns: Result },
+const body = Effect.fn(function* (_tick, self) {
+  const result = yield* step(
+    "run",
+    { returns: Result },
+    Effect.tryPromise({
+      try: () =>
+        new Promise<unknown>((done, fail) => {
+          execFile(python, [script, "run"], { env, timeout: 900_000, windowsHide: true }, (error, out, err) =>
+            error ? fail(new Error(`keeper: ${(err || error.message).slice(-500)}`)) : done(JSON.parse(out)),
+          );
+        }),
+      catch: (error) => error as Error,
+    }),
+  );
+  if (result.alert) {
+    // A question of its own: an unanswered one here would hold back every later keeper run.
+    yield* title(result.alert);
+    yield* step(
+      "tell-marek",
+      { returns: Schema.Void },
       Effect.tryPromise({
         try: () =>
-          new Promise<unknown>((done, fail) => {
-            execFile(python, [script, "run"], { env, timeout: 900_000, windowsHide: true }, (error, out, err) =>
-              error ? fail(new Error(`keeper: ${(err || error.message).slice(-500)}`)) : done(JSON.parse(out)),
+          new Promise<void>((done, fail) => {
+            const args = ["workflow", "start", "keeper-alert", "--key", `alert-${self.id}`, "--input", JSON.stringify({ text: result.alert })];
+            execFile("t3", args, { env, timeout: 60_000 }, (error, _out, err) =>
+              error ? fail(new Error(`t3: ${(err || error.message).slice(-500)}`)) : done(),
             );
           }),
         catch: (error) => error as Error,
       }),
     );
-    if (result.alert) {
-      yield* title(result.alert);
-      yield* ask("alert", { title: result.alert, choices: ["OK"], kind: "alert", data: { details: "" } });
-      return result;
-    }
-    const names = Object.keys(result.problems);
-    if (names.length === 0) return yield* skip("all good");
-    yield* title(`Keeper: problem with ${names.join(", ")}`);
     return result;
+  }
+  const names = Object.keys(result.problems);
+  if (names.length === 0) return yield* skip("all good");
+  yield* title(`Keeper: problem with ${names.join(", ")}`);
+  return result;
+});
+
+// Version 1 stays registered: a keeper run installs this file while it is itself a version 1 run.
+workflow("keeper", { version: 1, payload: Tick, concurrency: 1 }, body);
+workflow("keeper", { version: 2, payload: Tick, triggers: [every("30 minutes")], concurrency: 1 }, body);
+
+workflow(
+  "keeper-alert",
+  { version: 1, payload: Schema.Struct({ text: Schema.String }), asks: { alert: "HQ is silent" } },
+  Effect.fn(function* ({ text }) {
+    yield* title(text);
+    yield* ask("alert", { title: text, choices: ["OK"], kind: "alert", data: { details: "" } });
   }),
 );
