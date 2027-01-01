@@ -19,8 +19,8 @@ import json
 import sys
 from typing import Callable
 
-from . import __version__, config
-from .brain import BrainIndex, add_note, build_context
+from . import __version__, config, notes
+from .brain import BrainIndex, build_context
 from .privacy import BLOCKED, CLOUD_OK, Rules
 from .router import choose
 from .usage import Ledger
@@ -64,9 +64,15 @@ class Server:
                                         ["task"])},
                 self.t_context),
             "brain_note": (
-                {"description": "Save one durable fact about Marek to his brain inbox, tagged with its source. "
-                                "Use stated=true only for his own words.",
-                 "inputSchema": _schema({"text": {"type": "string"}, "stated": {"type": "boolean"}},
+                {"description": "Save one durable fact about Marek to his brain inbox, tagged with source and date. "
+                                "Use stated=true only for his own words. kind=decision puts a decision he made, "
+                                "with its reason, on top of decisions/log.md.",
+                 "inputSchema": _schema({"text": {"type": "string"}, "stated": {"type": "boolean"},
+                                         "kind": {"type": "string", "enum": list(notes.KINDS),
+                                                  "description": "default fact"},
+                                         "replaces": {"type": "string", "description":
+                                                      "decision only: words found in exactly one old decision, "
+                                                      "which is then marked replaced and kept"}},
                                         ["text", "stated"])},
                 self.t_note),
             "route_job": (
@@ -101,7 +107,8 @@ class Server:
         return {"files": pack.files, "text": pack.text}
 
     def t_note(self, a: dict) -> dict:
-        ok, why = add_note(config.brain_path(), a["text"], self.src, bool(a["stated"]))
+        ok, why = notes.save(config.brain_path(), str(a["text"]), self.src, bool(a["stated"]),
+                             kind=a.get("kind") or "fact", replaces=str(a.get("replaces") or ""))
         if not ok:
             raise ToolError(why)
         return {"saved": True, "where": why}

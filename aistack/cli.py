@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import agents, config, doctor, index_gen, lanes, proxy, setup, toolbox, trim
-from .brain import BrainIndex, add_note, build_context
+from . import agents, config, doctor, index_gen, lanes, notes, proxy, setup, toolbox, trim, upkeep
+from .brain import BrainIndex, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
 from .usage import Ledger
@@ -21,7 +21,8 @@ from .usage import Ledger
 COMMANDS = [
     ("search", "search the second brain (SQLite full-text)"),
     ("context", "build a context pack for a task: core notes + best hits, privacy-checked"),
-    ("note", "save one tagged fact to the second-brain inbox (refuses secrets and duplicates)"),
+    ("note", "save one tagged, dated fact to the second-brain inbox, or a decision to its log (refuses secrets and duplicates)"),
+    ("brain", "check the second brain for stale, broken or duplicate notes, or list every note (read-only)"),
     ("privacy", "check text or a file: cloud-ok, local-only or blocked"),
     ("route", "pick the best lane for a job (no run)"),
     ("run", "route and run a job; dry run unless --yes"),
@@ -227,9 +228,26 @@ def cmd_proxy(a):
 
 
 def cmd_note(a):
-    ok, why = add_note(config.brain_path(), a.text, a.src, a.stated, rel_path=a.file)
+    ok, why = notes.save(config.brain_path(), a.text, a.src, a.stated, a.kind, a.replaces, a.file)
     print(why)
     return 0 if ok else 1
+
+
+def cmd_brain(a):
+    root = config.brain_path()
+    try:
+        if a.action == "check":
+            found = upkeep.check(root)
+            _print({k: [f.__dict__ for f in v] for k, v in found.items()} if a.json else upkeep.check_text(found),
+                   a.json)
+            return 0
+        rows = upkeep.list_notes(root)
+    except FileNotFoundError as exc:
+        print(exc)
+        return 1
+    _print(rows if a.json else "\n".join(
+        f"{r['path']}  {r['title'] or '(private)'}  [{r['privacy']}]  {r['changed'] or '-'}" for r in rows), a.json)
+    return 0
 
 
 def cmd_setup(a):
@@ -357,8 +375,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("text")
     s.add_argument("--src", default="cli", help="tool that learned it, e.g. hermes")
     s.add_argument("--stated", action="store_true", help="Marek said it (default: inferred)")
-    s.add_argument("--file", default="inbox/inbox.md", help="brain file, default inbox/inbox.md")
+    s.add_argument("--file", help="brain file for a fact, default inbox/inbox.md")
+    s.add_argument("--kind", choices=notes.KINDS, default="fact", help="decision: goes on top of decisions/log.md")
+    s.add_argument("--replaces", help="decision: words in exactly one old decision, which is marked replaced and kept")
     s.set_defaults(fn=cmd_note)
+
+    s = sub.add_parser("brain", help=helps["brain"])
+    s.add_argument("action", choices=["check", "list"])
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_brain)
 
     s = sub.add_parser("setup", help=helps["setup"])
     s.add_argument("action", choices=["agents", "hermes", "mcp", "skills", "workflows"])

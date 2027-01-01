@@ -113,7 +113,8 @@ class AgentMcpStartsTests(TempDataTest):
                 p.wait(timeout=5)
                 p.stdout.close()
                 p.stderr.close()
-            self.assertIn(f"[src: hermes-{folder.name} | inferred]", (brain / "inbox/inbox.md").read_text())
+            self.assertRegex((brain / "inbox/inbox.md").read_text(),
+                                 rf"\[src: hermes-{folder.name} \d{{4}}-\d{{2}}-\d{{2}} \| inferred\]")
 
 
 class BadConfigTests(unittest.TestCase):
