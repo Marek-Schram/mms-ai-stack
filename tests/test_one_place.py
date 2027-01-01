@@ -281,7 +281,7 @@ class WorkflowFileTests(unittest.TestCase):
                 "const js = s(r(f,'utf8')).replace(/^import .*$/gm,''); new vm.Script('(async()=>{'+js+'})')}")
         files = [str(f) for f in setup.WORKFLOWS_SRC.glob("*.ts")]
         r = subprocess.run(["node", "--input-type=module", "-e", code, *files], capture_output=True, text=True)
-        if "stripTypeScriptTypes" in r.stderr and "not provide" in r.stderr:
+        if "ERR_NO_TYPESCRIPT" in r.stderr or ("stripTypeScriptTypes" in r.stderr and "not provide" in r.stderr):
             self.skipTest("this node cannot strip types")
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
 
