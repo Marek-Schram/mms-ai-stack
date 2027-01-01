@@ -7,7 +7,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
 | Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours | `workflows/hq.ts`, `scripts/hq_watch.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
-| Swarm | Splits a big job, 2 builders at most per computer, 3 tries, then asks you. Ends with the review gate | `workflows/swarm.ts` |
+| Swarm | Splits a big job. A part can wait for another part and then starts from its work. 2 builders at most per computer, 3 tries, then asks you. A script runs the tests on the exact commit, so a builder cannot just say they passed. Work on another computer is marked "relayed, not proven". Ends with the review gate | `workflows/swarm.ts`, `scripts/proof.py` |
 | Review gate | Tests, then Gemini attacks, Codex for risky parts, fixes only what a test proves | `skills/review-gate` |
 | Spare queue | Uses weekly Claude usage that would be lost. Off until you say "queue on" | `workflows/spare-queue.ts`, `scripts/spare_queue.py` |
 | Phone lab | Agents install, tap and test on the test phones. One agent per phone | `skills/phone-lab`, `scripts/phone_lock.py` |
