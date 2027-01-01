@@ -48,7 +48,7 @@ Then:
 
 Check: on your phone with Tailscale on, open a site with ads. Turn Tailscale off and the ads come back.
 Risk: with Override on, every device on Tailscale uses this server for DNS. If the server is off, web pages stop loading on those devices until you turn Tailscale off or the server back on. Use this only if the server stays on.
-A second nameserver is not a pure backup: Tailscale uses both at the same time. Pick one that also blocks ads, or ads get through.
+A second nameserver is not a pure backup: Tailscale may use both at the same time. Use one that blocks the same, or ads get through: `docs/machines/mac-mini.md` sets up a copy.
 https://github.com/tailscale/tailscale/issues/5397
 
 ## 3. T3 Code always-on host (only if step 0 shows enough)
@@ -69,6 +69,56 @@ Then install and sign in to Claude Code and Codex on the server (Settings, Provi
 Check: close your laptop. A thread on the server keeps running, and the phone app shows it.
 
 If the hardware is too weak: skip step 3. The server still runs backups, Pi-hole and Jellyfin. Your agents stay on the Mac mini, which also runs T3 Code as a background service when it is logged in and awake.
+
+## 4. Recover by itself
+| Failure | What brings it back | Where |
+|---|---|---|
+| A service crashes | systemd restarts it in seconds | `systemctl show pihole-FTL tailscaled -p Restart` |
+| A service hangs | `net-health` restarts only that one, after 3 failed rounds (about 3 minutes) | `server/net_health.py` |
+| The cable or router port dies | Backup Wi-Fi takes over in seconds | `server/wifi-backup.network` |
+| The internet is down | Nothing restarts. It waits | `net-health status` shows `internet FAILED` |
+| The whole server is off | The second DNS server (`docs/machines/mac-mini.md`), and an alert from the Mac mini | `server-watch`, `dns-mirror` in `workflows/hq.ts` |
+
+`net-health` makes at most 3 repairs per part a day, with longer waits, and never reboots. Joining the idle Wi-Fi again may happen more often.
+
+Install, from a copy of `server/` on the server:
+```bash
+sudo install -Dm755 net_health.py /usr/local/lib/net-health/net_health.py
+sudo install -Dm755 report.py /usr/local/lib/net-health/report.py
+sudo ln -s /usr/local/lib/net-health/net_health.py /usr/local/bin/net-health
+sudo install -m644 net-health.service net-health.timer /etc/systemd/system/
+sudo install -m644 net-health.logrotate /etc/logrotate.d/net-health
+sudo install -m644 50-two-links.conf /etc/sysctl.d/ && sudo sysctl --system
+sudoedit /etc/net-health.json        # {"iface": "...", "gateway": "...", "pihole_upstream": ["..."], "wifi": "...", "wifi_unit": "wpa_supplicant@..."}
+sudo systemctl daemon-reload && sudo systemctl enable --now net-health.timer
+net-health status                    # check: ALL GOOD
+```
+- **Own DNS:** `/etc/systemd/resolved.conf.d/50-independent-dns.conf` has `[Resolve]` and `DNS=1.1.1.1 9.9.9.9`, so Tailscale finds its control server without Pi-hole.
+- **Stay awake:** `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`.
+- **Backup Wi-Fi:** `/etc/wpa_supplicant/wpa_supplicant-<card>.conf` (root only, mode 600) holds the Wi-Fi name and password. `disable_ht=1` is there because the old Broadcom card goes silent under load without it.
+- **NetworkManager must touch nothing:** `/etc/NetworkManager/conf.d/50-wifi-is-networkd.conf` says `unmanaged-devices=*`. A narrower line replaces Ubuntu's own list. Then NetworkManager takes Tailscale's and Docker's interfaces and wipes their addresses.
+- **Report key:** the Mac mini's key in `~/.ssh/authorized_keys` starts with `restrict,command="/usr/bin/python3 -I /usr/local/lib/net-health/report.py"`. It can read the check and the block lists, nothing else. The user is in the `pihole` group for that.
+
+## 5. Runbook: something is down
+1. **From any device on Tailscale:** `ssh <your user>@server`, then `net-health status`. Each part says `ok` or `FAILED`. `cat /var/log/net-health.log` shows what it repaired.
+2. **No SSH:** look at the server. Is it on? Is the light at the network port on? Try another cable, then another router port.
+3. **Act on the failed part:**
+
+| Failed part | Do this |
+|---|---|
+| `cable` | Cable, then router port. Wi-Fi carries the server meanwhile |
+| `gateway`, `internet`, `public_dns` | Router or provider. Restart the router. Change nothing on the server |
+| `own_dns` | `sudo systemctl restart systemd-resolved` |
+| `pihole`, `pihole_forward` | `sudo systemctl restart pihole-FTL` |
+| `tailscale` with `NeedsLogin` | `sudo tailscale up`, then open the link |
+| `tailscale`, `tailnet_dns` | `sudo systemctl restart tailscaled`, then `ip addr show tailscale0` must show an address |
+| `backup_wifi` | `sudo systemctl restart wpa_supplicant@<card>` |
+
+4. **Web pages do not load on your devices and you need them now:** turn Tailscale off on that device.
+5. **After a power cut:** a server without a good battery stays off unless its BIOS turns it on again. Press the power button.
+6. **Undo the self-repair:** `sudo systemctl disable --now net-health.timer`.
+
+Test without an outage: give `NET_HEALTH_CONFIG` a copy of the config with its own `state_dir`, `log` and stand-in services. Before you take the real cable down, set a timed undo: `sudo systemd-run --on-active=120 ip link set <card> up`.
 
 ## Left off
 - **CLIProxyAPI:** only if you start sharing API keys across machines. Never for plan logins.

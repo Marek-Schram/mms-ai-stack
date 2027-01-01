@@ -14,7 +14,8 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 | Phone lab | Agents install, tap and test on the test phones. One agent per phone | `skills/phone-lab`, `scripts/phone_lock.py` |
 | Keeper | On every computer, every 30 minutes: syncs the second brain, updates this repo and its skills, checks both, and leaves a status for HQ | `workflows/keeper.ts`, `scripts/keeper.py` |
 | Health | Tells you once when the watcher, sync, update or brain search stops on any computer | `health` in `workflows/hq.ts`, `scripts/health.py` |
-| Server watch | Asks the home server a DNS question every 5 minutes. Tells you once per outage, after 2 misses | `server-watch` in `workflows/hq.ts`, `scripts/server_watch.py` |
+| Server watch | Asks each DNS server a question every 5 minutes, and reads the home server's own check. Tells you once per outage, after 2 misses | `server-watch` in `workflows/hq.ts`, `scripts/server_watch.py` |
+| DNS mirror | Copies Pi-hole's rules to the second DNS server on this Mac every day | `dns-mirror` in `workflows/hq.ts`, `scripts/dns_mirror.py` |
 | Tidy | Cleans old rebuildable caches every night. Lists big items and asks | `skills/tidy`, `scripts/tidy.py` |
 | code-map, adopt, model-check | A diagram per app part. Judge a link before you add it. Trim skills after a new model | `skills/` |
 
@@ -22,7 +23,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 - `projects.json`: `localEnvironmentId`, `hqThreadId` and `projects`. The fields are in `skills/hq/SKILL.md`.
 - `requests.json`: what you asked for and its state, written by HQ and shown on the board. The fields are in `skills/hq/SKILL.md`.
 - `queue.json`: `{"tasks": [{"id", "title", "brief", "project", "auto_ok": true, "status": "ready"}]}`. Optional: `environment`, `base`.
-- `servers.json`: `{"home server": "its Tailscale address"}`, for the server watch.
+- `servers.json`: `{"home server": {"ip": "its Tailscale address", "report": ["ssh", ...]}, "second": "address"}`, for the server watch and the DNS mirror. `report` is optional.
 - `phones.json`: each test phone, its id and the computer it is plugged into.
 - `projects.json` can also hold `"computers": {"zenbook": 72}`: hours a computer may be silent before you are told.
 - `state/`: what the watcher saw last, and what you answered on the board.
