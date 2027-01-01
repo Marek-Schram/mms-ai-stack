@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="hq-token" content="{{TOKEN}}">
+<title>HQ board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23ffcf33'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/board.css">
+<script src="/board.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>HQ</h1>
+  <p id="status" role="status">Loading…</p>
+  <a id="chat" target="_blank" rel="noreferrer" hidden>Open HQ chat</a>
+</header>
+<main>
+  <section id="turn" aria-labelledby="turn-title">
+    <h2 id="turn-title">Your turn</h2>
+    <ul id="turns"></ul>
+  </section>
+  <div id="projects"></div>
+  <section id="quiet" aria-labelledby="quiet-title" hidden>
+    <h2 id="quiet-title">Quiet</h2>
+    <ul id="quiet-list"></ul>
+  </section>
+</main>
+<form id="tell">
+  <div class="bar">
+    <select id="project" aria-label="Project"><option value="">Any project</option></select>
+    <textarea id="words" rows="1" maxlength="4000" aria-label="Message to HQ" placeholder="Tell HQ what you want"></textarea>
+    <button class="main">Send</button>
+  </div>
+  <p id="tell-note" role="status"></p>
+</form>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

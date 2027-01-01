@@ -1,7 +1,7 @@
 // HQ's workflows: hq-watch (every 30 minutes, no AI unless something changed), needs-you
 // (the one way a question or a "done" note reaches Marek), health (tells him once when a part of
-// the setup stops working), server-watch (tells him when the home server is down) and tidy
-// (cleans old caches).
+// the setup stops working), server-watch (tells him when the home server is down), board
+// (keeps the HQ page running, also after a restart) and tidy (cleans old caches).
 // Private data stays in ~/hq. Installed by `aistack setup workflows`.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -108,6 +108,20 @@ workflow(
       ),
     );
     yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/server_watch.py`, "ack"]).pipe(Effect.asVoid));
+  }),
+);
+
+workflow(
+  "board",
+  { version: 1, payload: Tick, triggers: [every("5 minutes")], concurrency: 1 },
+  Effect.fn(function* () {
+    const state = yield* step(
+      "ensure",
+      { returns: Schema.String },
+      run(python, [`${scripts}/hq_board.py`, "ensure"]).pipe(Effect.map((out) => JSON.parse(out).board)),
+    );
+    if (state === "running") return yield* skip("already running");
+    yield* title("HQ board started");
   }),
 );
 
