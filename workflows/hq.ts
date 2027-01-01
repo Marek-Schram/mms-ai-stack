@@ -1,14 +1,18 @@
 // HQ's workflows: hq-watch (every 30 minutes, no AI unless something changed), needs-you
-// (the one way a question or a "done" note reaches Marek) and tidy (cleans old caches).
+// (the one way a question or a "done" note reaches Marek), health (tells him once when a part of
+// the setup stops working) and tidy (cleans old caches).
 // Private data stays in ~/hq. Installed by `aistack setup workflows`.
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 
 const { workflow, step, ask, skip, stop, title, every, daily, Tick } = T3;
 const home = homedir();
 const scripts = `${home}/mms-ai-stack/scripts`;
 const env = { ...process.env, PATH: `${home}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin` };
+
+const venv = `${home}/.venvs/aistack/bin/python`;
+const python = existsSync(venv) ? venv : "python3"; // macOS ships a Python that is too old
 
 const run = (cmd: string, args: string[]) =>
   Effect.tryPromise({
@@ -35,7 +39,7 @@ workflow(
     const changed = yield* step(
       "look",
       { returns: Schema.Array(Schema.String) },
-      run("python3", [`${scripts}/hq_watch.py`, "check"]).pipe(Effect.map((out) => JSON.parse(out).changed)),
+      run(python, [`${scripts}/hq_watch.py`, "check"]).pipe(Effect.map((out) => JSON.parse(out).changed)),
     );
     if (changed.length > 0) {
       yield* title(`HQ: ${changed.length} changes`);
@@ -45,8 +49,36 @@ workflow(
         tellHq(`Watcher report. Use the hq skill, "When the watcher wakes you".\n- ${changed.join("\n- ")}`),
       );
     }
-    yield* step("remember", { returns: Schema.Void }, run("python3", [`${scripts}/hq_watch.py`, "ack"]).pipe(Effect.asVoid));
+    yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/hq_watch.py`, "ack"]).pipe(Effect.asVoid));
     if (changed.length === 0) return yield* skip("nothing changed");
+  }),
+);
+
+workflow(
+  "health",
+  { version: 1, payload: Tick, triggers: [every("1 hour")], concurrency: 1 },
+  Effect.fn(function* (_tick, self) {
+    const alerts = yield* step(
+      "check",
+      { returns: Schema.Array(Schema.String) },
+      run(python, [`${scripts}/health.py`, "check"]).pipe(Effect.map((out) => JSON.parse(out).alerts)),
+    );
+    if (alerts.length === 0) return yield* skip("nothing new");
+    yield* title(`Health: ${alerts.length} new problems`);
+    const input = {
+      project: "AI system",
+      question: alerts.length === 1 ? alerts[0] : `${alerts.length} parts of the setup stopped working`,
+      choices: ["HQ, fix it", "I will look"],
+      details: alerts.join("\n"),
+    };
+    yield* step(
+      "tell-marek",
+      { returns: Schema.Void },
+      run("t3", ["workflow", "start", "needs-you", "--key", `health-${self.id}`, "--input", JSON.stringify(input)]).pipe(
+        Effect.asVoid,
+      ),
+    );
+    yield* step("remember", { returns: Schema.Void }, run(python, [`${scripts}/health.py`, "ack"]).pipe(Effect.asVoid));
   }),
 );
 

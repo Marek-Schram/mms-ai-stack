@@ -123,7 +123,7 @@ Write or update a test that fails without your change. Run the test command. Set
       brief: `Join these finished parts on this worktree's branch, then run the review gate.\n\nGoal: ${job.goal}\n${list.join("\n")}\n${RULES}
 1. ${shared ? "Fetch origin. " : ""}Merge each commit into this worktree's branch. Fix conflicts so that both parts still do their job.
 2. Run every part's test command again here.
-3. Use the review-gate skill (it may be named aistack-review-gate) on the whole change against ${base}.
+3. Use the review-gate skill (it may be named aistack-review-gate) on the whole change against ${base}. The Goal above is the original request. Report missing and extra points too.
 Set "passed" only if all tests ran and passed after the last fix. Put the review result in "summary".`,
       returns: Built,
     });

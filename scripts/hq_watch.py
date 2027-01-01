@@ -5,7 +5,8 @@
   hq_watch.py ack     HQ was told: make the pending snapshot the known one
 
 Reads ~/hq/projects.json (private, never in this repo). Looks at T3 Code threads on this
-computer, GitHub pull requests and branches, and free disk space. It also reports a project
+computer, chats on the other computers (from the status each keeper leaves, see keeper.py),
+GitHub pull requests and branches, free disk space and the weekly tools review. It also reports a project
 that is "active" but has been quiet for QUIET_HOURS, once per quiet stretch, so work goes on.
 A source that fails keeps its last known state, so an outage never looks like a change.
 """
@@ -20,8 +21,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keeper
+
+STATUS_HOURS = 3  # an older status from another computer says nothing about now
 QUIET_HOURS = 3
 LOW_DISK_GB = 10
+TOOLS_DAYS = 7
 WORKING = {"running", "starting", "preparing", "queued", "waiting"}
 
 
@@ -59,19 +65,33 @@ def thread_state(t: dict) -> str:
     return "working" if status in WORKING else status
 
 
-def look(project: dict, local_env: str) -> dict:
-    """The current state of one project: {"threads": .., "prs": .., "branch": ..}; None = unreadable."""
-    out: dict = {"threads": {}, "prs": None, "branch": None}
+def remote_chats(statuses: dict, now: float) -> dict[str, dict]:
+    """{environment id: {"name": computer, "chats": {project id: [chat]}}} from fresh statuses."""
+    out = {}
+    for name, s in statuses.items():
+        if s.get("chats") is not None and now - s.get("at", 0) < STATUS_HOURS * 3600:
+            out[s.get("environmentId", "")] = {"name": name, "chats": s["chats"]}
+    return out
+
+
+def look(project: dict, local_env: str, remote: dict | None = None) -> dict:
+    """The current state of one project: {"threads": .., "prs": .., "branch": .., "unread": [env]}."""
+    out: dict = {"threads": {}, "prs": None, "branch": None, "unread": []}
     for place in project.get("places", []):
-        if place.get("environmentId") != local_env:
-            continue
-        rows = run_json(["t3", "thread", "list", "--project", place["projectId"], "--json"])
+        env, pid = place.get("environmentId"), place.get("projectId")
+        where = (remote or {}).get(env)
+        if env == local_env:
+            rows = run_json(["t3", "thread", "list", "--project", pid, "--json"])
+        else:
+            rows = where["chats"].get(pid) if where else None
         if rows is None:
-            out["threads"] = None
-            break
+            out["unread"].append(env)
+            continue
         for t in rows:
             if not t.get("parentThreadId") and not t.get("settled"):
-                out["threads"][t["threadId"]] = {"title": t.get("title", ""), "state": thread_state(t)}
+                out["threads"][t["threadId"]] = {"title": t.get("title", ""), "state": thread_state(t), "env": env}
+                if where:
+                    out["threads"][t["threadId"]]["on"] = where["name"]
     repo = project.get("repo")
     if repo:
         prs = run_json(["gh", "pr", "list", "-R", repo, "--limit", "50", "--json",
@@ -89,9 +109,12 @@ def compare(name: str, old: dict, new: dict) -> list[str]:
     lines = []
     was, now = old.get("threads") or {}, new.get("threads") or {}
     for tid, t in now.items():
+        if t.get("env") and "envs" in old and t["env"] not in old["envs"] and t["state"] != "asks a question":
+            continue  # the first look at a computer is not news
         before = was.get(tid, {}).get("state")
         if before != t["state"] and not (before is None and t["state"] == "working"):
-            lines.append(f"{name}: chat \"{t['title']}\" is now {t['state']} [{tid}]")
+            lines.append(f"{name}: chat \"{t['title']}\" is now {t['state']} [{tid}]"
+                         + (f" on {t['on']}" if t.get("on") else ""))
     was, now = old.get("prs") or {}, new.get("prs") or {}
     for num, p in now.items():
         if num not in was:
@@ -104,6 +127,16 @@ def compare(name: str, old: dict, new: dict) -> list[str]:
     return lines
 
 
+def tools_line(statuses: dict, old: dict, snap: dict, now: float) -> str:
+    """At most once a week: the tools on all computers that need a yes or no, if the list changed."""
+    rows = sorted({f"{name}: {row}" for name, s in statuses.items()
+                   for row in s.get("tools", {}).get("rows", [])})
+    if not rows or rows == old.get("rows") or now - old.get("at", 0) < TOOLS_DAYS * 86400:
+        return ""
+    snap["tools"] = {"at": now, "rows": rows}
+    return f"Tools review: {len(rows)} items need a decision. Use the hq skill, \"Tools review\""
+
+
 def check(now: float | None = None) -> dict:
     now = now or time.time()
     base = hq_dir()
@@ -114,16 +147,24 @@ def check(now: float | None = None) -> dict:
     first = not known
     projects = [p for p in data.get("projects", []) if p.get("state") != "paused"]
     env = data.get("localEnvironmentId", "")
+    statuses = keeper.fetch_statuses(keeper.machine()[2])
+    remote = remote_chats(statuses, now)
     with ThreadPoolExecutor(4) as pool:
-        states = list(pool.map(lambda p: look(p, env), projects))
-    snap: dict = {"projects": {}, "low_disk": False}
+        states = list(pool.map(lambda p: look(p, env, remote), projects))
+    snap: dict = {"projects": {}, "low_disk": False, "tools": known.get("tools", {})}
     changed: list[str] = []
     for p, new in zip(projects, states):
         name, old = p["name"], known.get("projects", {}).get(p["name"], {})
-        for key in ("threads", "prs", "branch"):
+        unread = new.pop("unread")
+        for tid, t in (old.get("threads") or {}).items():
+            if t.get("env", env) in unread:
+                new["threads"].setdefault(tid, t)
+        places = {p2.get("environmentId") for p2 in p.get("places", [])}
+        new["envs"] = sorted((set(old.get("envs", [env])) | (places - set(unread))) & (places | {env}))
+        for key in ("prs", "branch"):
             if new[key] is None:
                 new[key] = old.get(key)
-        lines = [] if first else compare(name, old, new)
+        lines = [] if first else compare(name, old if not old else {"envs": [env]} | old, new)
         busy = any(t["state"] == "working" for t in (new["threads"] or {}).values())
         new["quiet_since"] = None if busy or lines else (old.get("quiet_since") or now)
         new["nudged"] = bool(old.get("nudged")) if new["quiet_since"] else False
@@ -138,6 +179,8 @@ def check(now: float | None = None) -> dict:
     snap["low_disk"] = free < limit
     if snap["low_disk"] and not known.get("low_disk"):
         changed.append(f"This computer: only {free:.0f} GB free. Use the tidy skill.")
+    line = tools_line(statuses, known.get("tools", {}), snap, now)
+    changed += [line] if line else []
     save(base / "state" / "pending.json", snap)
     return {"changed": changed, "first": first, "projects": len(projects)}
 

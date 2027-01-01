@@ -52,6 +52,10 @@ class WatcherTests(TempHome):
         self.addCleanup(patch.stop)
         disk = mock.patch.object(hq_watch.shutil, "disk_usage", side_effect=lambda _: mock.Mock(free=self.free))
         self.free = 50e9
+        self.statuses = {}
+        far = mock.patch.object(hq_watch.keeper, "fetch_statuses", side_effect=lambda _repo: self.statuses)
+        far.start()
+        self.addCleanup(far.stop)
         disk.start()
         self.addCleanup(disk.stop)
 
@@ -71,6 +75,41 @@ class WatcherTests(TempHome):
         if ack:
             hq_watch.ack()
         return out
+
+    def far(self, state, at=1000.0, **extra):
+        self.statuses = {"laptop": {"environmentId": "far", "at": at, "chats": {
+            "p2": [{"threadId": "t9", "title": "Far", "status": state}]}} | extra}
+
+    def test_chats_on_another_computer_are_reported(self):
+        self.look()
+        self.far("completed")
+        self.assertEqual(self.look(), [])  # the first look at a computer is not news
+        self.far("running")
+        self.look()
+        self.far("failed")
+        out = self.look()
+        self.assertEqual(len(out), 1)
+        self.assertIn("now failed [t9] on laptop", out[0])
+
+    def test_an_old_status_from_another_computer_is_not_a_change(self):
+        self.far("running")
+        self.look()
+        self.far("failed", at=1000.0)
+        self.assertEqual(self.look(1000 + 4 * 3600), [])
+        self.statuses = {}
+        self.assertEqual(self.look(1000 + 4 * 3600), [])
+        self.far("failed", at=20000.0)
+        self.assertEqual(len([x for x in self.look(20000.0) if "t9" in x]), 1)
+
+    def test_tools_review_reaches_hq_once_a_week_and_only_when_it_changed(self):
+        self.look()
+        self.far("running", tools={"at": 1, "rows": ["review mcp x"]})
+        tools = lambda out: [x for x in out if x.startswith("Tools review")]  # noqa: E731
+        self.assertEqual(len(tools(self.look(7e5))), 1)
+        self.assertEqual(tools(self.look(7e5 + 8 * 86400)), [])
+        self.far("running", tools={"at": 1, "rows": ["review mcp x", "review mcp y"]})
+        self.assertEqual(tools(self.look(7e5 + 86400)), [])
+        self.assertEqual(len(tools(self.look(7e5 + 9 * 86400))), 1)
 
     def test_first_look_and_no_change_are_silent(self):
         self.assertEqual(self.look(), [])
@@ -233,7 +272,7 @@ class WorkflowFileTests(unittest.TestCase):
             text = f.read_text()
             self.assertNotRegex(text, r'from "(?!node:)', f.name)
             names += re.findall(r'\bworkflow\(\s*"([^"]+)"', text)
-        self.assertEqual(sorted(names), ["hq-watch", "needs-you", "spare-queue", "swarm", "tidy"])
+        self.assertEqual(sorted(names), ["health", "hq-watch", "keeper", "needs-you", "spare-queue", "swarm", "tidy"])
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_files_parse(self):
