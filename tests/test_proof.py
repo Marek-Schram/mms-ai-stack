@@ -87,6 +87,19 @@ class ProofTests(unittest.TestCase):
         self.assertEqual((r["passed"], r["clean"]), (False, True))
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)  # the fresh copy is gone
 
+    @unittest.skipUnless(POSIX, "a shell script as hook")
+    def test_a_git_hook_cannot_change_the_fresh_copy(self):
+        hook = self.tmp / "hooks" / "post-checkout"
+        hook.parent.mkdir()
+        hook.write_text("#!/bin/sh\necho x > planted\n")
+        hook.chmod(0o755)
+        self.git("config", "core.hooksPath", str(hook.parent))
+        self.assertFalse(self.prove("test -f planted")["passed"])
+
+    def test_no_time_left_starts_nothing_and_proves_nothing(self):
+        r = self.prove("echo one", timeout=0.0001)
+        self.assertEqual((r["passed"], r["runs"]), (False, []))
+
     def test_no_command_is_not_a_pass(self):
         self.assertFalse(self.prove()["passed"])
 

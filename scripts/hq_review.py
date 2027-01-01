@@ -80,7 +80,7 @@ def map_line(name: str, repo: str | None, head: str | None, state: dict, now: fl
                "map:object(expression:\"HEAD:docs/app-map\"){__typename}"
                "last:object(expression:\"HEAD:docs/app-map/checked.json\"){...on Blob{text}}}}"])
     found = ((got or {}).get("data") or {}).get("repository")
-    if not found:
+    if not found or got.get("errors"):
         return "", state  # an outage: try again next time
     if not found.get("map"):
         return "", {"head": head, "at": state.get("at", 0)}
@@ -107,8 +107,12 @@ def map_line(name: str, repo: str | None, head: str | None, state: dict, now: fl
 def news_lines(statuses: dict, told: dict) -> tuple[list[str], dict]:
     """What the keepers found: third-party skills that changed, and the weekly brain check. Each once."""
     lines, was = [], told.get("pins", {})
-    unread = {c for c in {k.partition("/")[0] for k in was} if "changed" not in ((statuses.get(c) or {}).get("pins") or {})}
-    pins = {k: v for k, v in was.items() if k.partition("/")[0] in unread}  # no news from there: still told
+    pins = {}
+    for key, new in was.items():
+        computer, _, name = key.partition("/")
+        seen = (statuses.get(computer) or {}).get("pins") or {}
+        if "changed" not in seen or name in seen.get("unread", []):  # not looked at this time: still told
+            pins[key] = new
     for computer, status in sorted(statuses.items()):
         for row in (status.get("pins") or {}).get("changed", []):
             pins[f"{computer}/{row['name']}"] = row["new"]

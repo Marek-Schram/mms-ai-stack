@@ -238,7 +238,8 @@ class NewsTests(ReviewBase):
     def test_a_failed_look_at_the_pins_does_not_repeat_old_news(self):
         row = {"name": "council", "old": "a", "new": "b", "since": T0}
         self.look(T0)
-        for n, pins, lines in ((1, {"changed": [row]}, 1), (2, {"error": "x"}, 0), (3, {"changed": [row]}, 0),
+        for n, pins, lines in ((1, {"changed": [row]}, 1), (2, {"error": "x"}, 0), (3, {"changed": [], "unread": ["council"]}, 0),
+                               (3.5, {"changed": [row]}, 0),
                                (4, {"changed": []}, 0), (5, {"changed": [row]}, 1)):
             self.news(pins=pins)
             self.assertEqual(len(self.only("council", T0 + n)), lines, n)
@@ -256,6 +257,11 @@ class NewsTests(ReviewBase):
 
 
 class OutageTests(unittest.TestCase):
+    def test_half_an_answer_from_github_is_an_outage(self):
+        for found in ({"map": None, "last": None}, {"map": {"x": 1}, "last": None}):
+            reply = {"data": {"repository": found}, "errors": [{"message": "x"}]}
+            self.assertEqual(hq_watch.hq_review.map_line("App", "me/app", "b" * 40, {}, T0, lambda _: reply), ("", {}))
+
     def test_a_compare_outage_is_tried_again_and_a_lost_commit_is_told(self):
         def run(cmd):
             text = json.dumps({"commit": "a" * 40})

@@ -77,11 +77,16 @@ def pairs(root: Path, rules: Rules) -> list[tuple[tuple[str, int, str], tuple[st
     return [(one, two) for _, one, two in sorted(out)]
 
 
-def _private_address(url: str) -> bool:
-    """True when every address of the host is this computer, the home network or Tailscale."""
-    host = urlsplit(url).hostname or ""
+def _private_address(url: str) -> str:
+    """The url with its host as a number, or "" unless every address of the host is this computer, the home
+    network or Tailscale. The caller uses the number, so a later lookup cannot send the text elsewhere."""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
     found = {ipaddress.ip_address(row[4][0].partition("%")[0]) for row in socket.getaddrinfo(host, None)}
-    return bool(found) and all(ip.is_private or ip in TAILSCALE for ip in found)
+    if parts.scheme != "http" or not found or not all(ip.is_private or ip in TAILSCALE for ip in found):
+        return ""
+    ip = min(found, key=lambda ip: (ip.version, int(ip)))
+    return parts._replace(netloc=f"{f'[{ip}]' if ip.version == 6 else ip}:{parts.port or 80}").geturl()
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -98,7 +103,8 @@ def local_endpoint() -> tuple[str, dict]:
     if not url:
         raise NotChecked("this computer has no local model address")
     try:
-        if not _private_address(url):
+        url = _private_address(url)
+        if not url:
             raise NotChecked("the local model address is not on a private network")
     except (OSError, ValueError):
         raise NotChecked("the local model's computer was not found") from None

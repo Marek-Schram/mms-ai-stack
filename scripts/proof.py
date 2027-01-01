@@ -42,7 +42,9 @@ def data_dir() -> Path:
 
 def git(repo: str, *args: str) -> tuple[int, str]:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8",
+    # A hook or a replaced object in this repo could change the fresh copy, so git uses neither.
+    safe = ["--no-replace-objects", "-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false"]
+    r = subprocess.run(["git", *safe, "-C", repo, *args], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", stdin=subprocess.DEVNULL, timeout=120, env=env)
     return r.returncode, (r.stdout if r.returncode == 0 else r.stderr).strip()
 
@@ -165,7 +167,11 @@ def prove(job: dict) -> dict:
     if not record["reason"]:
         with fresh(job["repo"], record["commit"]) as tree:
             for command in commands:
-                result = run(tree, command, limit - (time.monotonic() - started))
+                left = limit - (time.monotonic() - started)
+                if left <= 0:
+                    record["reason"] = f"stopped after {limit:g} seconds, before: {command}"
+                    break
+                result = run(tree, command, left)
                 record["runs"].append(result)
                 if result["timedOut"]:
                     record["reason"] = f"stopped after {limit:g} seconds: {command}"
