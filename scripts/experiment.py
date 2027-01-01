@@ -89,8 +89,7 @@ def hashes(root: Path, names: list[str]) -> dict[str, str]:
 
 def run(root: Path, command: str, limit: float) -> str:
     """Output of a command. Its whole process group is stopped at the limit, and at the end."""
-    # Python must read the file itself: after a quick edit of the same size, its cached copy looks fresh.
-    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONPYCACHEPREFIX": str(root / ".experiment" / "no-cache")}
+    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"}
     try:
         proc = subprocess.Popen(shlex.split(command), cwd=root, env=env, text=True, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
@@ -109,6 +108,12 @@ def run(root: Path, command: str, limit: float) -> str:
     if proc.returncode:
         raise Crash(f"{command} failed: {' '.join(out.split())[-200:]}")
     return out
+
+
+def drop_cache(path: Path) -> None:
+    """After a quick edit of the same size, Python would still run its cached copy of the old file."""
+    for old in (path.parent / "__pycache__").glob(f"{path.stem}.*.pyc"):
+        old.unlink()
 
 
 def measure(root: Path, command: str, repeats: int, end: float) -> list[float]:
@@ -210,6 +215,7 @@ class Experiment:
             raise Refused(f"all {spec['max_tries']} tries are used. Run finish")
         self.check(state, {file})
         text = inside(self.root, file).read_bytes()
+        drop_cache(self.root / file)
         if file not in changed(self.root):
             raise Refused(f"{file} did not change")
         row = {"try": len(state["tries"]) + 1, "result": "crash", "score": None, "note": note, "why": "stopped half way"}
@@ -263,6 +269,7 @@ class Experiment:
                 for key, ref in (("best", state["head"]), ("first", state["start"])):
                     path.write_bytes(subprocess.run(["git", "show", f"{ref}:{file}"], cwd=self.root,
                                                     capture_output=True, check=True).stdout)
+                    drop_cache(path)
                     final[key] = median(measure(self.root, spec["final"], spec["repeats"],
                                                 time.monotonic() + spec["time_limit"]))
             finally:

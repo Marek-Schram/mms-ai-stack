@@ -109,6 +109,21 @@ class LoopTests(unittest.TestCase):
         self.assertIn("1. keep: 2. a note", log)
         self.assertIn("2. discard: 2.1. a note", log)
 
+    def test_python_reads_the_edit_and_not_its_old_cached_copy(self):
+        (self.repo / "value.py").write_text("N = 1\n")
+        (self.repo / "bench/score.py").write_text("import sys; sys.path.insert(0, '.'); import value; print(value.N)")
+        (self.repo / ".gitignore").write_text("__pycache__/\n")
+        self.start(file="value.py")
+        path = self.repo / "value.py"
+        subprocess.run([sys.executable, "-c", "import value"], cwd=self.repo, check=True,
+                       env={k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"})
+        old = path.stat()
+        path.write_text("N = 7\n")
+        os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))  # same size and time, as after a quick edit
+        code, out = self.do("try", "--note", "seven")
+        self.assertEqual(code, 0, out)
+        self.assertIn("keep: 7", out)
+
     def test_two_commands_at_once_are_refused(self):
         self.start()
         with ex.Experiment(self.repo).alone():
