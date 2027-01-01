@@ -34,7 +34,7 @@ This repo is Marek's personal AI stack. T3 Code is the main screen, and Hermes i
 | `workflows/` | T3 Code workflows, copied to `~/.t3/workflows` by `aistack setup workflows` (Mac mini only). Raise `version` when you change one that has open runs |
 | `proxy/` | CLIProxyAPI notes; the config itself is written by `aistack proxy config` |
 | `tests/` | unit tests (fixture brain) and real-data tests |
-| `scripts/` | `test.sh` (all tests), `smoke.sh` (one-command check on a real machine), `install.sh`, `backup.sh` (nightly, never deletes data), and the plain scripts behind HQ: `hq_watch.py`, `spare_queue.py`, `tidy.py`, `phone_lock.py`, `health.py`. `keeper.py` runs on every computer. `web_research.py` asks the web with nothing private in reach. `skill_eval.py` tests if a skill triggers: run it before and after you change a skill's description |
+| `scripts/` | `test.sh` (all tests), `smoke.sh` (one-command check on a real machine), `install.sh`, `backup.sh` (nightly, never deletes data), and the plain scripts behind HQ: `hq_watch.py`, `spare_queue.py`, `tidy.py`, `phone_lock.py`, `health.py`, `server_watch.py`. `keeper.py` runs on every computer. `web_research.py` asks the web with nothing private in reach. `skill_eval.py` tests if a skill triggers: run it before and after you change a skill's description |
 | `docs/` | design, setup steps, terms, coach (later) |
 | `docs/toolbox.md` | the 4 tool kinds, the review prompt, upkeep. `aistack doctor --tools` is the read-only inventory |
 | `docs/machines/` | one paste prompt per machine for T3 Code; tests check each names real commands and steps |

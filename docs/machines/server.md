@@ -48,6 +48,8 @@ Then:
 
 Check: on your phone with Tailscale on, open a site with ads. Turn Tailscale off and the ads come back.
 Risk: with Override on, every device on Tailscale uses this server for DNS. If the server is off, web pages stop loading on those devices until you turn Tailscale off or the server back on. Use this only if the server stays on.
+A second nameserver is not a pure backup: Tailscale uses both at the same time. Pick one that also blocks ads, or ads get through.
+https://github.com/tailscale/tailscale/issues/5397
 
 ## 3. T3 Code always-on host (only if step 0 shows enough)
 This lets agents keep working when your laptops are closed. It is a 4th host, and free T3 Connect links only 3, so this host pairs over Tailscale without T3 Connect.
