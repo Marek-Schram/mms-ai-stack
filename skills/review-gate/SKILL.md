@@ -16,6 +16,7 @@ Claude builds. Other model families attack. A test decides, not an opinion.
 ## 1. Tests first
 Run the repo's own tests and type checks for the changed parts. Read CLAUDE.md or AGENTS.md for the commands.
 Red: is it red on the base too? If yes, note it. If no, fix it before any review. A review of broken code wastes usage.
+A part cannot run here (no SDK, no phone)? Run the rest and report that part as not run.
 
 ## 2. Gemini attacks (blind)
 Write a brief file with: the goal in one sentence, the diff, the full paths of the changed files and their callers, and the
@@ -24,7 +25,7 @@ test command. Leave out Claude's reasoning, doubts and the pull request text tha
 - one test per claim that fails if the claim is true, in the repo's own test style, saved as a file
 - tests that run the code. A test that only reads source text proves nothing about behavior
 
-Run it with council, in the background, with a run folder you keep:
+Run it with council, in the background, with a run folder you keep. `<council>` is `~/.claude/skills/council` or `~/.agents/skills/council`:
 `python3 <council>/scripts/ask.py gemini --brief BRIEF --cwd WORKTREE --write auto`
 Gemini can open files by path but cannot run commands, list folders or use git. Paste in what it needs.
 Council missing or failing twice: `agy -p "Read BRIEF and answer it" --sandbox --add-dir WORKTREE`.
@@ -41,12 +42,15 @@ Copy each test into the worktree and run it.
 
 ## 4. Codex, only for risk and only with usage left
 Risky: sign-in, keys, payments, data loss, sync, permissions, locks, blocking rules, concurrency.
-Check `t3 usage limits`. Skip Codex when its session or week has under 20% left, or the reading is old. Say that you skipped it.
+Check `t3 usage limits`. Skip Codex when its session or week has under 20% left, or the reading is over 6 hours old.
+Reset time has passed? The old reading is void: get a new one, or skip. Say that you skipped it and why.
 Same blind brief, only the risky files: `ask.py codex --brief BRIEF --cwd WORKTREE`. Turn each claim into a test (step 3).
 
 ## 5. Fix what a test proved
 Fix the cause, not the test. Run the new test, then step 1 again. At most 3 rounds. Then ask Marek.
 Do not act on a claim that no test proves. List it as "not proven".
+A proven claim that is a deliberate trade-off is not yours to fix. Show Marek the cost of each side in one line.
+Git has no name set? Use the repo's no-reply address for that one commit. Do not change the git settings.
 
 ## 6. Clean up and report
 Remove the worktree if nothing in it is needed. Stop servers, daemons and emulators you started.
