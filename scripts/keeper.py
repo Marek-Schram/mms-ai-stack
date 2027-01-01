@@ -4,11 +4,14 @@
   keeper.py run        sync the brain, update this repo and its skills, check both, tell HQ
   keeper.py rollback   go back to the version before the last update, and skip the bad one
   keeper.py status     print the last result
+  keeper.py accept X   a changed skill or plugin is fine: stop reporting it. X is its name, or all
 
 Brain: saves edits, joins them with GitHub and pushes. A real conflict is reported and both sides
 stay as they are. It never force-pushes the brain, deletes a note or picks a winner.
 Update: only a clean copy on the follow branch (main) moves, only forward, and only after the new
 version passes its own tests in a separate folder. A version that fails is put back and skipped.
+Brain check: once a week, on the computer with the local model. Only counts go in the status.
+Pins: says when a skill or plugin that is not ours changed. It only notices, it stops nothing.
 Status: one small JSON file on the branch status/<computer> of the private brain repo. HQ reads it.
 Only that branch is ever force-pushed, because it holds nothing but the newest status.
 
@@ -33,6 +36,9 @@ MAX_DELETES = 10          # more deleted notes than this needs a person
 TOOLS_DAYS = 7
 TOOLS_FORMAT = 2        # raise it when the review covers more, so every computer looks again
 HQ_SILENT_HOURS = 6
+BRAIN_CHECK_DAYS = 7
+BRAIN_RETRY_HOURS = 6     # the check failed or the local model was off: try again after this
+BRAIN_CHECK_ROLE = "local-model-host"  # one computer only, and note text stays on it
 APPEND_ONLY = ("inbox/inbox.md", "decisions/log.md")  # both sides keep their new lines
 
 
@@ -394,6 +400,61 @@ def tools_review(now: float) -> dict:
     return last
 
 
+def brain_check(roles: list[str], now: float) -> dict:
+    """Once a week on one computer: how many things `aistack brain check` found, per kind. When the
+    local model is off, only the contradictions wait. Never a problem: nothing here is urgent."""
+    if BRAIN_CHECK_ROLE not in roles:
+        return {}
+    last = load("brain-check.json", {})
+    due = now - last.get("at", 0) >= BRAIN_CHECK_DAYS * 86400
+    waiting = last.get("contradictions", {}).get("state") == "not checked"
+    if (due or waiting) and now - last.get("tried", 0) >= BRAIN_RETRY_HOURS * 3600:
+        last["tried"] = now
+        save("brain-check.json", last)  # first, so a crash or a timeout also waits
+
+        def look(*flags: str, timeout: int = 60) -> dict | None:
+            try:
+                found = json.loads(aistack("brain", "check", "--json", *flags, timeout=timeout).stdout)
+                return found if isinstance(found, dict) else None
+            except ValueError:
+                return None
+
+        if due:
+            found = look()
+            if found is None:
+                last["error"] = "the brain check did not run"
+            else:
+                last = {"tried": now, "at": now, "counts": {kind: len(rows) for kind, rows in found.items()},
+                        "contradictions": {"state": "not checked"}}
+        if "error" not in last:
+            asked = (look("--contradictions", timeout=150) or {}).get("contradictions", {})
+            if asked.get("state") in ("checked", "partly"):
+                last["contradictions"] = {"state": asked["state"], "at": now, "found": len(asked["found"]),
+                                          "answered": asked["answered"], "candidates": asked["candidates"]}
+        save("brain-check.json", last)
+    return {k: v for k, v in last.items() if k != "tried"}
+
+
+def pins_review(now: float) -> dict:
+    """Third-party skills and plugins that changed since someone accepted them. News, never a problem."""
+    code = ("import json, sys; from pathlib import Path; from aistack import pins; "
+            "print(json.dumps(pins.review(Path(sys.argv[1]), Path.home(), float(sys.argv[2]))))")
+    r = call([sys.executable, "-c", code, str(data_dir() / "pins.json"), str(now)], cwd=REPO)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return {"error": "could not look at the skills and plugins: " + r.stderr.strip()[-200:]}
+
+
+def accept(name: str) -> str:
+    sys.path.insert(0, str(REPO))
+    from aistack import pins
+    done = pins.accept(data_dir() / "pins.json", name)
+    if not done:
+        raise Problem(f"nothing that changed has the name {name}. `keeper.py status` lists them under pins")
+    return "accepted: " + ", ".join(done)
+
+
 def publish(repo: Path, name: str, status: dict) -> None:
     """Put the status on its own branch as one commit without history."""
     who = {k: v for role in ("AUTHOR", "COMMITTER") for k, v in
@@ -465,6 +526,11 @@ def run(now: float | None = None) -> dict:
         except Exception as exc:  # noqa: BLE001 - one broken step must not stop the others
             status["problems"][step] = f"{type(exc).__name__}: {exc}"[:300]
     status["tools"] = tools_review(now)
+    for key, work in (("brain_check", lambda: brain_check(roles, now)), ("pins", lambda: pins_review(now))):
+        try:
+            status[key] = work()
+        except Exception as exc:  # noqa: BLE001 - news for HQ, never a reason to alert anyone
+            status[key] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     alert = ""
     try:
         statuses = fetch_statuses(brain, fresh=True)
@@ -483,11 +549,11 @@ def run(now: float | None = None) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    action = argv[0] if len(argv) == 1 else ""
+    action = argv[0] if len(argv) == (2 if argv[:1] == ["accept"] else 1) else ""
     if action == "status":
         print(json.dumps(load("last.json", {"problems": {"keeper": "has not run yet"}}), indent=1))
         return 0
-    if action not in ("run", "rollback"):
+    if action not in ("run", "rollback", "accept"):
         print(__doc__)
         return 2
     lock = data_dir() / "lock"
@@ -499,10 +565,13 @@ def main(argv: list[str]) -> int:
     try:
         lock.mkdir()
     except FileExistsError:
+        if action == "accept":
+            print("keeper: a run is busy, so nothing was accepted. Try again in a minute", file=sys.stderr)
+            return 1
         print(json.dumps({"problems": {}, "done": {"keeper": "another run is busy"}, "alert": ""}))
         return 0
     try:
-        print(json.dumps(run()) if action == "run" else rollback(REPO))
+        print(json.dumps(run()) if action == "run" else accept(argv[1]) if action == "accept" else rollback(REPO))
         return 0
     except Problem as exc:
         print(f"keeper: {exc}", file=sys.stderr)

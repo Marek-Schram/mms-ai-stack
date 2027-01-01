@@ -13,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import agents, config, doctor, index_gen, lanes, notes, proxy, setup, toolbox, trim, upkeep
+from . import agents, config, contradict, doctor, index_gen, lanes, notes, proxy, setup, toolbox, trim, upkeep
 from .brain import BrainIndex, build_context
 from .privacy import BLOCKED, Rules
 from .router import choose
@@ -239,8 +239,14 @@ def cmd_brain(a):
     try:
         if a.action == "check":
             found = upkeep.check(root)
-            _print({k: [f.__dict__ for f in v] for k, v in found.items()} if a.json else upkeep.check_text(found),
-                   a.json)
+            out = {k: [f.__dict__ for f in v] for k, v in found.items()} if a.json else upkeep.check_text(found)
+            if a.contradictions:
+                asked = contradict.find(root)
+                if a.json:
+                    out["contradictions"] = asked | {"found": [f.__dict__ for f in asked["found"]]}
+                else:
+                    out += "\n\n" + contradict.text(asked)
+            _print(out, a.json)
             return 0
         rows = upkeep.list_notes(root)
     except FileNotFoundError as exc:
@@ -383,6 +389,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("brain", help=helps["brain"])
     s.add_argument("action", choices=["check", "list"])
+    s.add_argument("--contradictions", action="store_true",
+                   help="check: also ask the local model, and only that, which lines may contradict each other")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_brain)
 
