@@ -43,6 +43,16 @@ def fact_of(line: str) -> str:
     return NOTE_TAG.sub("", REPLACED.sub("", line).lstrip("- ").strip()).lower()
 
 
+def _unlink(path: Path) -> None:
+    """Delete our own temp or lock file. Windows refuses while a virus scanner has it open, so try for a second."""
+    for wait in (0.02, 0.05, 0.1, 0.3, 0.5):
+        try:
+            return path.unlink(missing_ok=True)
+        except PermissionError:
+            time.sleep(wait)
+    path.unlink(missing_ok=True)
+
+
 @contextmanager
 def _lock(root: Path):
     """One writer at a time on this computer. flock on the brain folder itself, so no
@@ -68,7 +78,7 @@ def _lock(root: Path):
         if fd is not None:
             os.close(fd)  # also frees the flock
             if lock_file:
-                os.unlink(lock_file)
+                _unlink(lock_file)
 
 
 def _edit(root: Path, target: Path, change: Callable[[str], tuple[str | None, str]]) -> tuple[bool, str]:
@@ -76,7 +86,7 @@ def _edit(root: Path, target: Path, change: Callable[[str], tuple[str | None, st
     tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
     try:
         with _lock(root):
-            for _ in range(5):
+            for attempt in range(8):
                 before = target.read_bytes() if target.exists() else None
                 # surrogateescape keeps odd bytes as they are
                 new, why = change((before or b"").decode("utf-8", "surrogateescape"))
@@ -92,10 +102,15 @@ def _edit(root: Path, target: Path, change: Callable[[str], tuple[str | None, st
                         shutil.copymode(target, tmp)
                     # An editor or git pull does not take our lock: look again before the swap.
                     if (target.read_bytes() if target.exists() else None) == before:
-                        os.replace(tmp, target)
-                        return True, why
+                        try:
+                            os.replace(tmp, target)
+                            return True, why
+                        except PermissionError:  # Windows: another program has the note open for a moment
+                            if attempt == 7:
+                                raise
+                            time.sleep(0.02 * 2 ** attempt)
                 finally:
-                    tmp.unlink(missing_ok=True)
+                    _unlink(tmp)
         return False, "the file keeps changing; not written, try again"
     except OSError as exc:
         return False, f"not written: {exc}"

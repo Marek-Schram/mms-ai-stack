@@ -89,6 +89,66 @@ class ToolboxTests(unittest.TestCase):
         self.assertTrue(any("codex" in n for n in notes))
         self.assertFalse(any(i.where.startswith(("t3", "codex")) for i in items))
 
+    def account(self):
+        """Connectors and plugins from the claude.ai account, with a key and a URL that must stay hidden."""
+        data = json.loads((self.h / ".claude.json").read_text())
+        data["claudeAiMcpEverConnected"] = ["claude.ai Gmail", "claude.ai Google Drive", "claude.ai Notion",
+                                            "claude.ai Firecrawl", "claude.ai Puzzle", 7]
+        (self.h / ".claude.json").write_text(json.dumps(data))
+        for folder, servers in {"id1~g9": ["old"], "id1~g10": ["crm", "pay"]}.items():
+            d = self.h / ".claude/plugins/synced/acct" / folder
+            (d / ".claude-plugin").mkdir(parents=True)
+            (d / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "shop-kit"}))
+            (d / ".mcp.json").write_text(json.dumps({"mcpServers": {
+                n: {"url": "https://x.example/mcp", "headers": {"k": SECRET}} for n in servers}}))
+
+    def test_connectors_say_ever_connected_and_what_they_reach(self):
+        self.account()
+        why = {r["name"]: r["why"] for r in toolbox.plan(toolbox.scan(self.h)[0]) if r["kind"] == "connector"}
+        self.assertEqual(len(why), 5)  # the 7 is not a name
+        self.assertTrue(all(w.startswith("ever connected; ") for w in why.values()))
+        self.assertIn("send as you", why["claude.ai Gmail"])
+        self.assertIn("share your private files", why["claude.ai Google Drive"])
+        self.assertIn("private workspace", why["claude.ai Notion"])
+        self.assertIn("paid", why["claude.ai Firecrawl"])
+        self.assertIn("not known", why["claude.ai Puzzle"])
+
+    def test_connector_list_that_is_not_a_list_is_ignored(self):
+        (self.h / ".claude.json").write_text(json.dumps({"claudeAiMcpEverConnected": None, "projects": {}}))
+        items, notes = toolbox.scan(self.h)
+        self.assertFalse([i for i in items if i.kind == "connector"])
+        self.assertFalse([n for n in notes if "claude.json" in n])
+
+    def test_plugins_list_their_servers(self):
+        self.account()
+        d = self.h / ".claude/plugins/marketplaces/market/plugins/review"
+        (d / ".claude-plugin").mkdir(parents=True)
+        (d / ".claude-plugin/plugin.json").write_text(json.dumps({"name": "review", "mcpServers": {"lint": {}}}))
+        found = {i.name: i.servers for i in toolbox.scan(self.h)[0] if i.kind == "plugin"}
+        self.assertEqual(found, {"review@market": ["lint"], "shop-kit": ["crm", "pay"]})  # newest generation
+        why = {r["name"]: r["why"] for r in toolbox.plan(toolbox.scan(self.h)[0])}
+        self.assertIn("brings MCP servers: crm, pay", why["shop-kit"])
+
+    def test_installed_plugin_path_is_used(self):
+        d = self.h / "elsewhere/review"
+        d.mkdir(parents=True)
+        (d / ".mcp.json").write_text(json.dumps({"flat": {"command": "x"}}))
+        (self.h / ".claude/plugins").mkdir(parents=True)
+        (self.h / ".claude/plugins/installed_plugins.json").write_text(json.dumps(
+            {"version": 2, "plugins": {"review@market": [{"installPath": str(d)}]}}))
+        self.assertEqual([i.servers for i in toolbox.scan(self.h)[0] if i.kind == "plugin"], [["flat"]])
+
+    def test_proposal_holds_only_decisions_and_is_stable(self):
+        self.account()
+        text = toolbox.report(self.h, as_json=True)
+        data = json.loads(text)
+        self.assertEqual(data["proposal"], [r for r in data["plan"] if r["action"] not in ("keep", "project")])
+        self.assertIn("connector", {r["kind"] for r in data["proposal"]})
+        self.assertIn("project", {r["action"] for r in data["plan"]})  # so the filter did something
+        self.assertEqual(text, toolbox.report(self.h, as_json=True))
+        for hidden in (SECRET, "https://", "x.example"):
+            self.assertNotIn(hidden, text + toolbox.report(self.h))
+
     def test_empty_home(self):
         empty = self.h / "empty"
         empty.mkdir()

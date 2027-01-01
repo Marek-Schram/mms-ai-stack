@@ -1,0 +1,20 @@
+{
+  "skill": "aistack-route-task",
+  "rule": {
+    "should_min": 0.8,
+    "should_not_max": 0.1,
+    "runs": 2
+  },
+  "should": [
+    "Which of my AI plans should do this job: refactor the payment module?",
+    "I want to hand a long research job on battery prices to another agent. Who should get it?",
+    "Should Codex or Claude Code write these unit tests, given what I have left this week?",
+    "Have another agent summarize my private journal notes. Pick the right one first.",
+    "Send this coding job to whichever plan has usage left: add retry logic to the upload script."
+  ],
+  "should_not": [
+    "How much of my Claude plan have I used this week?",
+    "Add a new route /tasks to this Flask app.",
+    "Plan the fastest driving route between three shops in Oslo."
+  ]
+}

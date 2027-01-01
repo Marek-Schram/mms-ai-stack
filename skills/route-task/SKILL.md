@@ -1,6 +1,6 @@
 ---
 name: route-task
-description: Pick which of Marek's AI plans should do a job (Claude Code, Codex, Antigravity, local Qwen) based on job type, privacy and usage left. Use before handing a coding, research or summary job to another agent.
+description: Pick which of Marek's AI plans should do a job (Claude Code, Codex, Antigravity, local Qwen) based on job type, privacy and usage left. Use before handing a coding, research or summary job to another agent, and when he asks which AI should do a job, such as "Codex or Claude for this?".
 ---
 
 # Route a task

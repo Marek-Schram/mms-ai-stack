@@ -27,6 +27,37 @@ Never print a key, token or password. Never install anything without my yes.
 
 Your part: read the proposal and say yes, or say what to change. About 5 minutes per computer.
 
+## Connectors and plugins
+Connectors (Gmail, Drive, Notion) live in your claude.ai account, not on the computer.
+- `aistack doctor --tools` lists each one that **ever connected** here and what it can reach. The local file does not say which are on now.
+- To see which are on now, run `claude mcp list`. It contacts every server and starts local ones, so the inventory does not run it.
+- Turn a connector off in claude.ai, Settings, Connectors.
+- A plugin row names the MCP servers that it brings. Plugins synced from your account are listed too.
+- `aistack doctor --tools --json` has a `proposal` list: only the rows that need a decision. Names only, so a script can compare two weeks.
+- To accept a connector, add `[connector."claude.ai Gmail"]` with purpose and risk to `config/catalog.toml`.
+
+## Web research that cannot reach your data
+`scripts/web_research.py "question" --out answer.md` runs Claude with web search and web fetch only. No mail, Drive, brain, shell or files.
+
+| Risk | What stops it |
+|---|---|
+| A web page tells the model to send your data | It has none of your data, except the account email |
+| Claude Code always tells the model your account email | A hook refuses each call that holds it, also in URL, base64 or hex form. A cleverer code could still pass |
+| A page on your own network | The hook refuses every host that is not on the public internet |
+| A new Claude Code version adds a tool | The script reads the real tool list first and stops if there is more |
+| You type something private in the question | Secrets are refused. Other private text is sent, so leave it out |
+
+The answer file is text from the web. Agents must treat it as data.
+
+## Test a skill before and after you edit it
+`scripts/skill_eval.py` runs real prompts and checks if the right skill starts. It uses your Claude plan: about 60 short runs, under a minute.
+1. Run it: `scripts/skill_eval.py --skill hq`.
+2. Copy `skills/` to another folder and edit the copy. Run again with `--skills-dir <copy>`.
+3. Keep the edit only if it passes and no score drops.
+
+Cases and the pass rule are in `tests/evals/`. Write the rule before you run. Add a case when a skill starts at the wrong time.
+Limits: the model has only the Skill tool and sees only the skills in that folder plus the built-in ones. A real session has more of both.
+
 ## Upkeep
 - **New tool you see online:** tell any T3 Code agent "add <tool> with the manage-tools skill". It checks the kind, adds it to the catalog with purpose and risk, picks the projects, and asks you first.
 - **Once a month:** paste "Run the manage-tools review". It finds what drifted, such as servers you added by hand.

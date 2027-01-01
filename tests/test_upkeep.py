@@ -186,6 +186,19 @@ class TwoWriterTests(BrainCopy):
     def test_parallel_processes_lose_no_line(self):
         self.race("lock")
 
+    def test_a_note_open_in_another_program_is_tried_again(self):
+        real, calls = os.replace, []
+
+        def busy(src, dst):
+            calls.append(src)
+            if len(calls) < 3:
+                raise PermissionError(5, "Access is denied")
+            return real(src, dst)
+        with mock.patch.object(notes.os, "replace", side_effect=busy):
+            ok, why = notes.add_note(self.brain, "Likes tea", "cli", True)
+        self.assertEqual((ok, len(calls)), (True, 3), why)
+        self.assertEqual((self.brain / "inbox/inbox.md").read_text(encoding="utf-8").count("Likes tea"), 1)
+
     def test_parallel_processes_lose_no_line_without_fcntl(self):
         self.race("nofcntl")
 
