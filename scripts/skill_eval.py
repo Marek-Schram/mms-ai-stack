@@ -61,8 +61,8 @@ def make_project(skills_dir: Path, project: Path, hide: str | None = None) -> se
     return names
 
 
-def command(model: str) -> list[str]:
-    return ["claude", "-p", "--model", model, "--output-format", "stream-json", "--verbose", "--tools", "Skill",
+def command(model: str, tools: str = "Skill") -> list[str]:
+    return ["claude", "-p", "--model", model, "--output-format", "stream-json", "--verbose", "--tools", tools,
             "--permission-mode", "dontAsk", "--strict-mcp-config", "--setting-sources", "project", "--no-chrome",
             "--no-session-persistence", "--settings", json.dumps(DENY)]
 
