@@ -10,7 +10,7 @@ This repo is Marek's personal AI stack. T3 Code is the main screen, and Hermes i
 
 ## Hard rules
 1. Standard library only. Python 3.11+. No new dependencies without Marek's yes.
-2. Stay small. The core is 13 commands and 5 MCP tools. Before you add a command, show Marek why an existing one cannot do it. Delete code that nothing uses.
+2. Stay small. The core is 14 commands and 5 MCP tools. Before you add a command, show Marek why an existing one cannot do it. Delete code that nothing uses.
 3. Every change has a test. A bug fix starts with a test that fails before the fix.
 4. Run `scripts/test.sh` before every commit. It must pass.
 5. Run `python -m aistack index` after you add or remove a command, module, skill or test. Never edit `INDEX.md` by hand. CI fails if it is stale.

@@ -16,13 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import config
+from .notes import FRONT_MATTER, add_note  # noqa: F401  (add_note: old import path)
 from .privacy import CLOUD_OK, Rules, Verdict
 
 SKIP_DIRS = {".git", ".obsidian", "node_modules", "__pycache__"}
 # Read before any task (from the brain's own AGENTS.md read order).
 CORE_FILES = ["core/me.md", "core/preferences.md", "core/now.md"]
 
-_FM_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
 _TOKEN_RE = re.compile(r"[\w][\w.-]*", re.U)
 
 
@@ -47,7 +47,7 @@ class Hit:
 def parse_note(rel_path: str, text: str) -> Note:
     fm: dict = {}
     body = text
-    m = _FM_RE.match(text)
+    m = FRONT_MATTER.match(text)
     if m:
         body = text[m.end():]
         for line in m.group(1).splitlines():
@@ -207,41 +207,3 @@ def build_context(index: BrainIndex, task: str, k: int = 4, budget_chars: int = 
     text = "\n".join(parts)
     verdict = verdict.merge(index.rules.check_text(text))
     return ContextPack(text, sources, verdict, len(text))
-
-
-NOTE_TAG = re.compile(r"\s*\[src:[^\]]*\]\s*$")
-INBOX = "inbox/inbox.md"
-
-
-def add_note(root: Path, text: str, src: str, stated: bool, rel_path: str = INBOX,
-             rules: Rules | None = None) -> tuple[bool, str]:
-    """Append one tagged line to a brain file, following the brain's own AGENTS.md:
-    `- <text> [src: <tool> | stated|inferred]`. Returns (written, reason).
-
-    Refuses secrets, multi-line text, paths outside the brain, and lines the file
-    already holds (same text, any tag). Never commits: sync.sh does that.
-    """
-    rules = rules or Rules()
-    line = " ".join(text.split())
-    if not line or len(line) > 400:
-        return False, "note must be 1-400 characters on one line"
-    if rules.check_text(line).level == "blocked":
-        return False, "note looks like a secret; not written"
-    root = Path(root).resolve()
-    target = (root / rel_path).resolve()
-    if root not in target.parents or target.suffix != ".md":
-        return False, "path must be a .md file inside the brain"
-    if not re.fullmatch(r"[a-z0-9-]{2,30}", src):
-        return False, "src must be a short tool name like hermes or claude-code"
-    existing = target.read_text(encoding="utf-8") if target.exists() else ""
-    norm = lambda s: NOTE_TAG.sub("", s.lstrip("- ").strip()).lower()  # noqa: E731
-    if any(norm(old) == line.lower() for old in existing.splitlines()):
-        return False, "already in the file"
-    tag = f"[src: {src} | {'stated' if stated else 'inferred'}]"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with open(target, "a", encoding="utf-8") as fh:
-        if existing and not existing.endswith("\n"):
-            fh.write("\n")
-        fh.write(f"- {line} {tag}\n")
-    return True, f"added to {target.relative_to(root).as_posix()}"
-

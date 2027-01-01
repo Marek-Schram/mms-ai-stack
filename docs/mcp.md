@@ -3,6 +3,15 @@
 ## 1. aistack's own server (built in)
 `aistack mcp` is a stdio MCP server with 5 tools: `brain_search`, `brain_context`, `brain_note`, `route_job`, `plan_usage`. It speaks MCP 2026-07-28 (`server/discover`) and the older `initialize` handshake, so it works in Hermes, Claude Code, Codex and Antigravity. Private note text never leaves through it.
 
+`brain_note` saves one line, tagged with the tool and the date:
+
+| `kind` | Goes to | Extra |
+|---|---|---|
+| `fact` (default) | the end of `inbox/inbox.md` | none |
+| `decision` | the top of `decisions/log.md`, newest first | `replaces`: words found in exactly one old decision. That line stays and gets "(replaced YYYY-MM-DD)". No match or more than one: nothing is written. |
+
+Nothing is deleted. Writers on one computer wait for each other, so no line gets lost. `aistack note` does the same with `--kind` and `--replaces`. `aistack brain check` proposes clean-up work and `aistack brain list` shows every note. Both only read.
+
 Print the setup line for each harness (`t3code` prints T3 Code's settings, per-project servers and Hermes ACP commands):
 ```bash
 aistack setup mcp                       # all 4

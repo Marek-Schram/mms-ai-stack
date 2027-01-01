@@ -37,7 +37,8 @@ def sh(repo, *args):
 
 class Repos(unittest.TestCase):
     """A bare `origin` and two clones, `a` and `b`, like two computers."""
-    FILES = {"inbox/inbox.md": "# Inbox\n- old\n", "core/now.md": "one\ntwo\nthree\n"}
+    LOG = "# Log\n\n- 2026-01-02: use X [src: t | stated]\n- 2026-01-01: first [src: t | stated]\n"
+    FILES = {"inbox/inbox.md": "# Inbox\n- old\n", "decisions/log.md": LOG, "core/now.md": "one\ntwo\nthree\n"}
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -92,6 +93,25 @@ class BrainSyncTests(Repos):
         self.sync(self.a)
         self.assertIn("joined", self.sync(self.b))
         self.assertEqual(sorted(self.origin().splitlines()), sorted(["# Inbox", "- old", "- from a", "- from b"]))
+
+    def test_a_replaced_decision_stays_replaced_when_the_other_computer_adds_one(self):
+        from datetime import date
+        from aistack.notes import add_decision
+        for first, second in ((self.a, self.b), (self.b, self.a)):
+            with self.subTest(first.name):
+                old = f"use {first.name}"
+                add_decision(self.a, old, "t3code", True, today=date(2026, 1, 3))
+                self.sync(self.a), self.sync(self.b)
+                add_decision(first, f"use Y not {first.name}", "t3code", True, replaces=old, today=date(2026, 1, 4))
+                add_decision(second, f"other thing {first.name}", "t3code", True, today=date(2026, 1, 4))
+                self.sync(first), self.sync(second), self.sync(first)
+                text = self.origin("decisions/log.md")
+                twins = [x for x in text.splitlines() if f": {old} " in x]
+                self.assertEqual(len(twins), 1, text)
+                self.assertIn("(replaced 2026-01-04)", twins[0])
+                self.assertIn(f"other thing {first.name}", text)
+                self.assertIn(f"use Y not {first.name}", text)
+                self.assertEqual((self.a / "decisions/log.md").read_text(), (self.b / "decisions/log.md").read_text())
 
     def test_a_real_conflict_is_reported_and_both_sides_stay(self):
         self.write(self.a, "core/now.md", "one\nA\nthree\n")

@@ -133,6 +133,24 @@ def keep_both_sides(repo: Path) -> None:
         info.write_text(have + ("" if not have or have.endswith("\n") else "\n") + "\n".join(want) + "\n")
 
 
+def drop_open_twins(repo: Path) -> None:
+    """Keeping both sides can bring a replaced decision back as open. Drop the open copy when the
+    same words also stand there marked as replaced. Called right after our own merge commit."""
+    path = repo / "decisions/log.md"
+    if not path.is_file():
+        return
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+        lines = fh.read().splitlines(keepends=True)
+    replaced = {re.sub(r" \(replaced \d{4}-\d{2}-\d{2}\)$", "", x.rstrip()) for x in lines
+                if re.search(r" \(replaced \d{4}-\d{2}-\d{2}\)$", x.rstrip())}
+    kept = [x for x in lines if x.rstrip() not in replaced]
+    if len(kept) == len(lines):
+        return
+    with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+        fh.write("".join(kept))
+    git(repo, "commit", "--quiet", "--amend", "--no-edit", "--", "decisions/log.md")
+
+
 def brain_sync(repo: Path, host: str, now: float) -> str:
     if not (repo / ".git").exists():
         raise Problem("the second brain is not on this computer")
@@ -173,6 +191,7 @@ def brain_sync(repo: Path, host: str, now: float) -> str:
             except Problem:
                 git(repo, "merge", "--abort", ok=False)
                 raise
+            drop_open_twins(repo)
             did.append(f"joined {behind} changes")
         elif behind:
             git(repo, "merge", "--quiet", "--ff-only", "origin/main")
