@@ -34,6 +34,7 @@ async function post(path, body, at) {
       token = page.querySelector('meta[name="hq-token"]').content;
       continue;
     }
+    if (response.status >= 502) throw new TypeError("no board"); // Tailscale answers, the board does not
     const reply = await response.json();
     if (!response.ok) throw new Error(reply.error);
     return reply;
@@ -436,10 +437,10 @@ function clear() {
 }
 
 async function projects() {
-  const response = await fetch("/api/board", { headers: { "X-HQ-Token": token } });
+  const response = await fetch("/api/talk/projects", { headers: { "X-HQ-Token": token } });
   if (!response.ok) return;
   const board = await response.json();
-  $("project").append(...board.projects.map((p) => el("option", { value: p.name, textContent: `HQ, about ${p.name}` })));
+  $("project").append(...board.projects.map((name) => el("option", { value: name, textContent: `HQ, about ${name}` })));
   if (board.chat) Object.assign($("chat"), { href: board.chat, hidden: false });
 }
 
@@ -448,4 +449,5 @@ const press = { pick, again: pick, record, stop, freeze, undo, continue: resume,
 for (const [id, does] of Object.entries(press)) $(id).addEventListener("click", () => does());
 document.addEventListener("keydown", keys);
 window.addEventListener("beforeunload", (e) => { if (["live", "draw", "review"].includes(step())) e.preventDefault(); });
+$("board").hidden = location.protocol === "https:"; // the board itself opens on the Mac mini only
 projects().catch(() => {});

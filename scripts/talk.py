@@ -35,6 +35,12 @@ def root() -> Path:
     return hq_watch.hq_dir() / "recordings"
 
 
+def projects() -> dict:
+    """The names for "Send to", and the link to the HQ chat. No notes and no requests."""
+    data = hq_watch.load(hq_watch.hq_dir() / "projects.json", {})
+    return {"projects": [board_data.text(p.get("name")) for p in board_data.rows(data.get("projects"))], "chat": board_data.chat(data)}
+
+
 def start() -> str:
     root().mkdir(mode=0o700, parents=True, exist_ok=True)
     name = f"{time.strftime('%Y-%m-%d-%H%M%S')}-{secrets.token_hex(2)}"
@@ -45,7 +51,7 @@ def start() -> str:
 def folder(name: str) -> Path:
     path = root() / name
     if not ID.fullmatch(name) or path.is_symlink() or not path.is_dir():
-        raise Refused("This recording is not on this computer.")
+        raise Refused("This recording is not on the Mac mini.")
     return path
 
 
@@ -55,7 +61,7 @@ def keep(name: str, file: str, at: int, data: bytes) -> None:
     if not FILE.fullmatch(file):
         raise Refused("Not saved: odd file name.")
     if shutil.disk_usage(path.parent).free - len(data) < MIN_FREE:
-        raise Refused("Not saved: the disk of this computer is almost full.")
+        raise Refused("Not saved: the disk of the Mac mini is almost full.")
     with open(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+b") as out:
         if at > out.seek(0, os.SEEK_END):
             raise Refused("Not saved: a part before this one is missing.")
@@ -70,7 +76,7 @@ def words(name: str, n: int) -> str:
         raise Refused("There is no voice here.")
     handy = os.environ.get("HQ_HANDY") or HANDY
     if not os.access(handy, os.X_OK):
-        raise Refused("Your voice is saved, but the Handy app that writes the words is not on this computer.")
+        raise Refused("Your voice is saved, but the Handy app that writes the words is not on the Mac mini.")
     try:
         with _listening:
             r = subprocess.run(["nice", handy, "--transcribe-file", str(path), "--json"], capture_output=True, text=True,

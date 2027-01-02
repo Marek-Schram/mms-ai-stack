@@ -141,6 +141,11 @@ def turns(data: dict, requests: list[dict], questions: list[dict], answered: dic
     return [t for t in out if t["key"] not in answered]
 
 
+def chat(data: dict) -> str:
+    local, thread = text(data.get("localEnvironmentId")), text(data.get("hqThreadId"))
+    return f"https://app.t3.codes/threads/{quote(local, safe='')}/{quote(thread, safe='')}" if local and thread else ""
+
+
 def board(now: float | None = None) -> dict:
     now = now or time.time()
     data, requests, questions, problems = sources()
@@ -166,9 +171,8 @@ def board(now: float | None = None) -> dict:
     with ThreadPoolExecutor(4) as pool:
         for p, n in zip(active, pool.map(lambda p: running_chats(p, local, known), active)):
             cards[text(p.get("name"))]["running"] = n
-    thread = text(data.get("hqThreadId"))
     return {"turns": turns(data, requests, questions, answered), "projects": list(cards.values()), "problems": problems,
-            "chat": f"https://app.t3.codes/threads/{quote(local, safe='')}/{quote(thread, safe='')}" if local and thread else ""}
+            "chat": chat(data)}
 
 
 def t3(*args: str, text_in: str | None = None) -> None:

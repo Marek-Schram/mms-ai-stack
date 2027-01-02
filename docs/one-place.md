@@ -32,7 +32,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 
 ## The board
 - It starts by itself: the `board` workflow in `workflows/hq.ts` looks every 5 minutes and starts it when it is not there, also after a restart or an update. No system startup item. T3 Code must be open.
-- The buttons reach an agent with full access. So it listens on this computer only, takes writes only from its own page, and needs a secret that changes with every start.
+- The buttons reach an agent with full access. So it listens on this computer only (Talk and draw can also be opened to your own Tailscale computers, see below), takes writes only from its own page, and needs a secret that changes with every start.
 - An answer waits 5 seconds, so you can undo it. Start it by hand: `~/.venvs/aistack/bin/python ~/mms-ai-stack/scripts/hq_board.py ensure`.
 
 ## Talk and draw
@@ -42,7 +42,10 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 - Everything stays in `~/hq/recordings/<date>/`: the video, each marked picture, each piece of voice and the message that was sent. Nothing deletes it. The video takes about 11 MB a minute, and recording stops saving when under 3 GB is free. "Leave out" keeps a picture out of the message, not off the disk.
 - The Handy app on the Mac writes the words, with the speech model you picked there. No sound leaves the computer. Without Handy the voice is kept, and HQ gets its path.
 - HQ gets every message. Picking a project tells HQ what it is about.
-- Other computers cannot open the page, because the board listens on the Mac mini only. To record on the Zenbook or the Surface, the board would have to open to your Tailscale network with https (`tailscale serve`), because browsers share a screen only on https or this computer, and the board would have to accept that address. That is not done: it needs your yes.
+- **Other computers:** open the address that `python scripts/hq_board.py share` prints, in Chrome, Edge or Brave, with Tailscale on. It is private to your Tailscale network. The home network and the internet cannot reach it.
+- `share` uses `tailscale serve` for https and keeps the address and your Tailscale user in `~/hq/board.json`. The board lets in that one user only, and still asks for the page's own address and its token. It refuses other users, shared or tagged computers, and Funnel. `share` itself stops if Funnel is on.
+- Your other computers get Talk and draw only. The rest of the board opens on the Mac mini only. Recordings are kept on the Mac mini.
+- `python scripts/hq_board.py unshare` closes it. Tailscale keeps the setting after a restart.
 
 ## How the keeper stays safe
 - **Brain:** edits are saved 2 minutes after the last change, joined with GitHub and sent. The same lines changed on two computers: nothing is merged, both versions stay, and you are told. New lines in the inbox and the decision log are kept from both sides.
