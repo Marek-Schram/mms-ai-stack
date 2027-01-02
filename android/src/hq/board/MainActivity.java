@@ -29,11 +29,11 @@ import android.widget.TextView;
 
 /** The HQ board, full screen. Only the board's own address opens here; other links go to their own app. */
 public final class MainActivity extends Activity {
-    static volatile boolean visible;
+    static volatile boolean visible; // he can see the board now, not the "does not answer" screen
     private WebView web;
     private View offline;
     private TextView why;
-    private boolean failed;
+    private boolean failed, loaded, started;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     }
 
     private void load() {
-        failed = false;
+        failed = loaded = false;
         web.loadUrl(CheckJob.url(this) + "/");
     }
 
@@ -120,6 +120,8 @@ public final class MainActivity extends Activity {
                 if (failed) return;
                 offline.setVisibility(View.GONE);
                 web.setVisibility(View.VISIBLE);
+                loaded = true;
+                look();
             }
 
             @Override
@@ -133,6 +135,8 @@ public final class MainActivity extends Activity {
 
     private void fail(String words) {
         failed = true;
+        loaded = false;
+        look();
         why.setText(words);
         web.setVisibility(View.INVISIBLE);
         offline.setVisibility(View.VISIBLE);
@@ -158,18 +162,24 @@ public final class MainActivity extends Activity {
         return box;
     }
 
+    private void look() {
+        visible = started && loaded;
+        if (visible) getSystemService(NotificationManager.class).cancelAll();
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
-        visible = true;
-        getSystemService(NotificationManager.class).cancelAll(); // he is looking at it now
+        started = true;
+        look();
         if (failed) load();
     }
 
     @Override
     protected void onStop() {
-        visible = false;
-        if (!failed) CheckJob.seen(this);
+        if (visible) CheckJob.seen(this);
+        started = false;
+        look();
         super.onStop();
     }
 
