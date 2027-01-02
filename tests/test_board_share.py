@@ -1,13 +1,15 @@
 """Talk and draw on Marek's other computers: only his own Tailscale user gets in, and only to that page."""
 
+import http.client
 import importlib
 import json
 import os
 import stat
 import sys
+import threading
 from unittest import mock
 
-from tests import test_talk
+from tests import test_hq_board, test_talk
 
 board_data, hq_board, talk = test_talk.board_data, test_talk.hq_board, test_talk.talk
 board_share = importlib.import_module("board_share")
@@ -94,6 +96,68 @@ class DoorTests(test_talk.ServerTests):
         self.assertEqual(self.ask("GET", "/api/talk/projects", self.far | {"X-HQ-Token": "wrong"})[0], 403)
 
 
+class BoardDoorTests(test_hq_board.BoardCase):
+    """The whole board from his phone: only after `share all`, and only for him."""
+
+    def setUp(self):
+        super().setUp()
+        self.server = hq_board.Server(0)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.far = {"Host": HOST, "Origin": f"https://{HOST}", "Tailscale-User-Login": ME, "X-Forwarded-For": "100.64.0.2",
+                    "X-HQ-Token": self.server.token, "Content-Type": "application/json"}
+        self.open({"board": True})
+
+    def open(self, more):
+        self.write("board.json", {"host": HOST, "user": ME, "port": 4747} | more)
+
+    def ask(self, method, path, change=None, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        self.addCleanup(conn.close)
+        conn.request(method, path, None if body is None else json.dumps(body),
+                     {k: v for k, v in (self.far | (change or {})).items() if v is not None})
+        reply = conn.getresponse()
+        return reply.status, reply.read().decode()
+
+    def test_he_can_read_answer_and_write(self):
+        self.assertIn("<h1>HQ</h1>", self.ask("GET", "/", {"Origin": None, "X-HQ-Token": None})[1])
+        self.assertEqual(self.ask("GET", "/board.js")[0], 200)
+        code, text = self.ask("GET", "/api/board")
+        self.assertEqual((code, len(json.loads(text)["turns"])), (200, 2))
+        self.assertEqual(self.ask("POST", "/api/message", body={"text": "hi"})[0], 200)
+        self.assertEqual(self.ask("POST", "/api/answer", body={"key": "question/run1/answer", "choice": "No"})[0], 200)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_everyone_else_is_refused(self):
+        for change in ({"Tailscale-User-Login": "other@example.com"}, {"Tailscale-User-Login": None}, {"Host": "evil.example"},
+                       {"Tailscale-Funnel-Request": "?1"}, {"Origin": "https://evil.example"}, {"Sec-Fetch-Site": "cross-site"},
+                       {"X-HQ-Token": "wrong"}, {"X-HQ-Token": None}):
+            with self.subTest(change=change):
+                self.assertEqual(self.ask("GET", "/api/board", change)[0], 403)
+                self.assertEqual(self.ask("GET", "/api/waiting", change)[0], 403)
+                self.assertEqual(self.ask("POST", "/api/message", change, {"text": "hi"})[0], 403)
+        self.assertEqual(self.calls(), [])
+
+    def test_only_a_real_yes_opens_it(self):
+        for more in ({}, {"board": False}, {"board": "true"}, {"board": 1}):
+            self.open(more)
+            with self.subTest(more=more):
+                self.assertEqual(self.ask("GET", "/api/board")[0], 404)
+                self.assertEqual(self.ask("GET", "/api/waiting")[0], 404)
+                self.assertEqual(self.ask("POST", "/api/message", body={"text": "hi"})[0], 404)
+                self.assertIn("Talk and draw</h1>", self.ask("GET", "/")[1])
+        self.assertEqual(self.calls(), [])
+
+    def test_the_phone_gets_only_what_an_alert_needs(self):
+        code, text = self.ask("GET", "/api/waiting")
+        self.assertEqual((code, [sorted(t) for t in json.loads(text)["turns"]]), (200, [["key", "link", "text", "title"]] * 2))
+
+    def test_the_phone_hears_when_t3_code_does_not_answer(self):
+        (self.tmp / "questions.json").unlink()
+        self.assertIs(json.loads(self.ask("GET", "/api/waiting")[1])["sure"], False)
+
+
 class ShareTests(test_talk.TalkCase):
     def setUp(self):
         super().setUp()
@@ -120,6 +184,13 @@ class ShareTests(test_talk.TalkCase):
         board_share.unshare()
         self.assertEqual(self.told()[1:], [["serve", "--https=443", "off"]])
         self.assertEqual(board_share.access(), ("", ""))
+
+    def test_the_board_opens_only_when_asked_and_closes_again(self):
+        self.assertEqual(board_share.share(4747, board=True), f"https://{HOST}/")
+        self.assertTrue(board_share.board_open())
+        self.assertEqual(self.told(), [["serve", "--bg", "--https=443", "http://127.0.0.1:4747"]])  # never funnel
+        board_share.share(4747)
+        self.assertFalse(board_share.board_open())
 
     def test_it_may_move_its_own_port(self):
         board_share.share(4748)

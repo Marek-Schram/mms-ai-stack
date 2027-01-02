@@ -4,6 +4,7 @@
   hq_board.py serve    run the page at http://127.0.0.1:4747 until it is stopped
   hq_board.py ensure   start it in the background unless this version already runs
   hq_board.py share    open Talk and draw to Marek's own computers over Tailscale (unshare closes it)
+  hq_board.py share all   open the whole board too, for his phone (android/). `share` alone closes the board again
 
 The buttons reach an agent with full access, so: it listens on 127.0.0.1 only, the Host and Origin must be
 this page, and every read of data and every write needs the token of this run. The page is in
@@ -36,6 +37,7 @@ PAGES = {"/": "index.html", "/talk": "talk.html"}
 FILES = {"/board.css": "text/css", "/board.js": "text/javascript", "/talk.css": "text/css", "/talk.js": "text/javascript",
          "/talk_audio.js": "text/javascript"}
 FAR = {*PAGES, *FILES, "/api/talk/projects"} - {"/board.js"}  # what his other computers may read
+BOARD_READS = ("/api/board", "/api/waiting")
 MAX_BODY = 20_000
 MAX_WORDS = 1_000_000  # a long talk, as text
 MAX_PART = 64_000_000  # one part of a recording
@@ -50,7 +52,7 @@ def port() -> int:
 def version() -> str:
     """Changes with the code, so `ensure` can replace an old server after an update."""
     here = Path(__file__).resolve().parent
-    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py", "talk.py", "board_share.py")] + sorted(PAGE.iterdir())
+    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py", "talk.py", "board_share.py", "waiting.py", "keeper.py")] + sorted(PAGE.iterdir())
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:12]
 
 
@@ -112,20 +114,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if why := self.refusal(write=False):
             return self.reply(403, {"error": why})
-        if self.far and self.path not in FAR:
-            return self.reply(404, {"error": "not found"})  # the board itself stays on the Mac mini
+        board = not self.far or board_share.board_open()
+        if not board and self.path not in FAR or self.far and self.path == "/health":
+            return self.reply(404, {"error": "not found"})  # the board itself stays on the Mac mini until `share all`
         if self.path in PAGES:
-            page = (PAGE / ("talk.html" if self.far else PAGES[self.path])).read_text(encoding="utf-8").replace("{{TOKEN}}", self.server.token)
+            page = (PAGE / (PAGES[self.path] if board else "talk.html")).read_text(encoding="utf-8").replace("{{TOKEN}}", self.server.token)
             return self.reply(200, page.encode(), "text/html")
         if self.path in FILES:
             return self.reply(200, (PAGE / self.path[1:]).read_bytes(), FILES[self.path])
         if self.path == "/health":
             return self.reply(200, {"app": "hq-board", "version": self.server.version, "pid": os.getpid()})
-        if self.path not in ("/api/board", "/api/talk/projects"):
+        if self.path not in (*BOARD_READS, "/api/talk/projects"):
             return self.reply(404, {"error": "not found"})
         if not self.has_token():
             return self.reply(403, {"error": "old page"})
-        return self.reply(200, board_data.board() if self.path == "/api/board" else talk.projects())
+        read = {"/api/board": board_data.board, "/api/waiting": board_data.alerts, "/api/talk/projects": talk.projects}
+        return self.reply(200, read[self.path]())
 
     def do_POST(self) -> None:
         why = self.refusal(write=True) or ("" if self.has_token() else "old page")
@@ -134,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
         size = self.headers.get("Content-Length", "")
         if self.path.startswith("/api/talk/"):
             return self.talk(self.path.split("/")[3:], int(size) if size.isdecimal() else MAX_PART + 1)
-        if self.far:
+        if self.far and not board_share.board_open():
             return self.reply(404, {"error": "not found"})
         if self.headers.get_content_type() != "application/json" or not size.isdecimal() or int(size) > MAX_BODY:
             return self.reply(400, {"error": "Not sent: too long or not JSON."})
@@ -233,6 +237,8 @@ def main(argv: list[str]) -> None:
         print(json.dumps({"board": ensure(), "url": f"http://127.0.0.1:{port()}"}))
     elif argv == ["share"]:
         print(board_share.share(port()))
+    elif argv == ["share", "all"]:
+        print(board_share.share(port(), board=True))
     elif argv == ["unshare"]:
         board_share.unshare()
     else:

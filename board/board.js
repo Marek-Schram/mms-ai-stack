@@ -101,6 +101,14 @@ function turnRow(turn) {
   return item;
 }
 
+// A chat on any computer that waits for a password, an approval or an answer. He gives it in T3 Code, never here.
+function blockedRow(c) {
+  const open = c.link ? el("a", { className: "go", href: c.link, target: "_blank", rel: "noreferrer", textContent: "Answer in T3 Code" }) : "";
+  return el("li", {}, el("div", { className: "ask" }, el("span", { className: "who", textContent: c.computer }),
+    el("div", {}, el("strong", { textContent: c.title }), el("span", { className: "about", textContent: `Needs ${c.needs}` })),
+    el("div", { className: "choices" }, open)));
+}
+
 // ---- Projects
 function itemRow(r) {
   const mark = el("span", { className: `mark ${r.state}`, textContent: SIGN[r.state] });
@@ -132,15 +140,15 @@ const busy = (p) => p.requests.some((r) => r.state !== "later");
 
 function draw(force) {
   if (!data) return;
-  const now = JSON.stringify([data.turns, data.projects]);
+  const now = JSON.stringify([data.turns, data.blocked, data.projects]);
   const typing = $("turn").contains(document.activeElement) && document.activeElement.matches("textarea");
   if (!force && (now === shown || typing)) return; // never pull the page away under his hands
   const at = document.activeElement?.closest?.("#turn li")?.dataset.key;
   shown = now;
-  const waiting = data.turns.length;
+  const waiting = data.turns.length + data.blocked.length;
   document.title = waiting ? `(${waiting}) HQ board` : "HQ board";
   $("turn").classList.toggle("clear", !waiting);
-  $("turns").replaceChildren(...(waiting ? data.turns.map(turnRow) : [el("li", { className: "empty", textContent: "Nothing waits for you." })]));
+  $("turns").replaceChildren(...(waiting ? [...data.blocked.map(blockedRow), ...data.turns.map(turnRow)] : [el("li", { className: "empty", textContent: "Nothing waits for you." })]));
   $("projects").replaceChildren(...data.projects.filter(busy).map(card));
   const quiet = data.projects.filter((p) => !busy(p));
   $("quiet").hidden = !quiet.length;
@@ -175,7 +183,14 @@ async function refresh() {
   }
 }
 setInterval(() => document.hidden || refresh(), REFRESH_MS);
-document.addEventListener("visibilitychange", () => document.hidden || refresh());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return refresh();
+  if (!matchMedia("(pointer: coarse)").matches) return;
+  for (const turn of data?.turns ?? []) { // a phone may freeze the page in his pocket: send now, not after the undo time
+    const pending = rows.get(turn.key)?.pending;
+    if (pending && !pending.sending) { clearTimeout(pending.timer); send(turn, pending.choice); }
+  }
+});
 
 // ---- Tell HQ
 const words = $("words");
@@ -204,4 +219,5 @@ $("tell").addEventListener("submit", async (e) => {
   }
   button.disabled = false;
 });
+$("talk").hidden = !navigator.mediaDevices?.getDisplayMedia; // phones cannot record a screen
 refresh();
