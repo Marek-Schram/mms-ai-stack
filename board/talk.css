@@ -1,0 +1,56 @@
+/* Talk and draw. Uses the tokens of board.css. Red means "recording" or "your mark". */
+:root { --ink: #e0213f; --ink-edge: #fff; --big: 52px; }
+.talk { padding-bottom: var(--s5); }
+.talk header { padding-block: var(--s4); }
+body[data-step="begin"] [class*="only-"]:not(.only-begin),
+body[data-step="ready"] [class*="only-"]:not(.only-ready),
+body[data-step="live"] [class*="only-"]:not(.only-live),
+body[data-step="draw"] [class*="only-"]:not(.only-draw),
+body[data-step="review"] [class*="only-"]:not(.only-review),
+body[data-step="sent"] [class*="only-"]:not(.only-sent) { display: none; }
+
+.intro { display: grid; justify-items: start; gap: var(--s4); max-width: 620px; padding-block: var(--s6); }
+.intro h2 { font-size: var(--t5); line-height: 1.15; letter-spacing: -.01em; }
+.intro p:not(.quiet-note) { font-size: var(--t3); text-wrap: pretty; }
+.quiet-note { font-size: var(--t2); overflow-wrap: anywhere; }
+.big { min-height: var(--big); padding-inline: var(--s5); font-size: var(--t3); }
+.talk button { min-height: 44px; }
+.talk .big { min-height: var(--big); }
+kbd { font: inherit; font-size: var(--t1); border: 1px solid currentColor; border-radius: var(--r1); padding: 0 var(--s2); margin-left: var(--s2); }
+
+.stage { display: grid; gap: var(--s3); }
+.stage video, .stage canvas { display: block; justify-self: center; max-width: 100%; max-height: calc(100dvh - 210px); border-radius: var(--r2); background: var(--sunken); }
+.stage canvas { touch-action: none; cursor: crosshair; outline: 2px solid var(--ink); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.controls > .main { margin-left: auto; }
+.hear { display: grid; gap: var(--s1); color: var(--muted); }
+.hear meter { width: 260px; height: var(--s4); }
+.clock { font-size: var(--t4); font-weight: 700; font-variant-numeric: tabular-nums; }
+.clock #count, .clock .count { font-size: var(--t2); font-weight: 500; color: var(--muted); }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); margin-right: var(--s2); }
+.tools { display: flex; gap: var(--s1); }
+.tools [aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
+#note { flex: 1 1 200px; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: var(--raised); border: 1px solid var(--rule); border-radius: var(--r2); padding-inline: var(--s3); }
+
+.only-review h2 { font-size: var(--t4); padding-bottom: var(--s3); }
+.only-review h2:focus, .intro h2:focus { outline: none; }
+#shots { list-style: none; padding: 0; display: grid; gap: var(--s4); }
+#shots li { background: var(--raised); border-radius: var(--r3); padding: var(--s4); display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
+#shots li.wide { grid-template-columns: minmax(0, 1fr); }
+#shots img { display: block; max-width: 100%; max-height: 420px; border-radius: var(--r1); }
+#shots .words { display: grid; gap: var(--s3); justify-items: start; }
+#shots .words label { display: grid; gap: var(--s1); width: 100%; color: var(--muted); font-size: var(--t1); }
+#shots .words h3 { font-size: var(--t3); }
+#shots textarea { width: 100%; max-height: 300px; }
+#shots .out { grid-template-columns: minmax(0, 1fr) auto; align-items: center; color: var(--muted); }
+.send { position: sticky; bottom: 0; background: var(--page); padding-block: var(--s3); }
+.send label { margin-left: auto; }
+.send > .main { margin-left: 0; }
+.send select { min-height: 44px; max-width: 260px; border: 1px solid var(--rule); border-radius: var(--r2); background: var(--raised); padding-inline: var(--s2); }
+
+/* The small window that stays on top */
+.small { padding: var(--s3); display: grid; gap: var(--s3); }
+.small .controls { flex-wrap: nowrap; }
+.small .big { padding-inline: var(--s3); flex: 1; }
+
+@media (max-width: 760px) { #shots li { grid-template-columns: minmax(0, 1fr); } .send label { margin-left: 0; } }

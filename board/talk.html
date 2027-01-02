@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="hq-token" content="{{TOKEN}}">
+<title>Talk and draw</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23e0213f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/board.css">
+<link rel="stylesheet" href="/talk.css">
+<script src="/talk_audio.js" defer></script>
+<script src="/talk.js" defer></script>
+</head>
+<body class="talk" data-step="begin">
+<header>
+  <h1>Talk and draw</h1>
+  <p id="status" role="status"></p>
+  <a href="/" id="board">HQ board</a>
+</header>
+<main>
+  <section class="only-begin intro">
+    <h2>Show it, say it, circle it.</h2>
+    <p>Pick a window, then talk while you click through it. Freeze the picture any time and draw on it. HQ gets your marked pictures and your words.</p>
+    <button id="pick" class="main big">Choose what to show</button>
+    <p class="quiet-note">Pick one window or tab, not the whole screen. Then this page stays out of your pictures.</p>
+    <p class="quiet-note">Recordings are kept on the Mac mini, in ~/hq/recordings.</p>
+  </section>
+
+  <section class="only-ready only-live stage">
+    <video id="view" muted playsinline></video>
+    <div class="only-ready controls">
+      <label class="hear">Say something. The bar should move.<meter id="level" min="0" max="1" value="0"></meter></label>
+      <button id="again">Choose something else</button>
+      <button id="record" class="main big">Start recording</button>
+    </div>
+    <div class="only-live controls">
+      <p class="clock"><span class="dot"></span><span id="clock">0:00</span> <span id="count"></span></p>
+      <button id="stop" class="big">Stop</button>
+      <button id="freeze" class="main big">Freeze and draw <kbd>F</kbd></button>
+    </div>
+    <p class="only-live quiet-note" id="how"></p>
+  </section>
+
+  <section class="only-draw stage" aria-label="Draw on the picture">
+    <canvas id="paper"></canvas>
+    <div class="controls">
+      <div class="tools" role="group" aria-label="Tool">
+        <button data-tool="draw" aria-pressed="true">Draw</button>
+        <button data-tool="circle" aria-pressed="false">Circle</button>
+        <button data-tool="arrow" aria-pressed="false">Arrow</button>
+      </div>
+      <button id="undo" disabled>Undo</button>
+      <input id="note" maxlength="300" autocomplete="off" aria-label="Short note" placeholder="Short note, if you like">
+      <button id="continue" class="main big">Continue <kbd>Enter</kbd></button>
+    </div>
+    <p class="quiet-note">Still recording: keep talking while you draw.</p>
+  </section>
+
+  <section class="only-review">
+    <h2 id="review-title" tabindex="-1">Check it, then send</h2>
+    <ol id="shots"></ol>
+    <div class="controls send">
+      <button id="restart" class="plain">Start over</button>
+      <label>Send to <select id="project"><option value="">HQ</option></select></label>
+      <button id="send" class="main big" disabled>Send</button>
+    </div>
+  </section>
+
+  <section class="only-sent intro">
+    <h2 id="sent-title" tabindex="-1">Sent to HQ</h2>
+    <p id="sent-what"></p>
+    <p class="quiet-note">The recording is kept in <span id="where"></span></p>
+    <button id="next" class="main big">Record another</button>
+    <a id="chat" target="_blank" rel="noreferrer" hidden>Open HQ chat</a>
+  </section>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>
