@@ -63,6 +63,9 @@ class BoardCase(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"HQ_DIR": tmp.name, "PATH": f"{tmp.name}{os.pathsep}{os.environ['PATH']}"})
         env.start()
         self.addCleanup(env.stop)
+        chats = mock.patch.object(board_data.waiting, "everywhere", return_value=([], []))  # see test_waiting.py
+        chats.start()
+        self.addCleanup(chats.stop)
         board_data._cache.clear()
 
     def write(self, name, data):

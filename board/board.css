@@ -53,6 +53,7 @@ button:disabled { cursor: default; color: var(--muted); }
 #turn button { border-color: var(--you-line); }
 #turn .plain { border-color: transparent; font-size: var(--t1); }
 #turn .best { background: var(--press); color: var(--on-press); border-color: var(--press); font-weight: 600; }
+#turn .go { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s3); border-radius: var(--r2); background: var(--press); color: var(--on-press); font-size: var(--t2); font-weight: 600; text-decoration: none; }
 #turn .error { color: var(--on-you); font-weight: 700; margin-top: var(--s2); }
 .more { margin: var(--s2) 0 0 132px; max-width: 640px; }
 .more p { white-space: pre-line; font-size: var(--t2); margin-bottom: var(--s2); }

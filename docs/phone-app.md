@@ -1,6 +1,6 @@
 # The HQ app for Android
 
-The board on your phone, and an alert when a decision waits for you. Nothing else alerts you.
+The board on your phone, and an alert when a chat on any of your computers waits for you.
 
 | Need | Use |
 |---|---|
@@ -10,18 +10,30 @@ The board on your phone, and an alert when a decision waits for you. Nothing els
 
 ## Turn it on (once)
 1. On the Mac mini, after this is merged: `python scripts/hq_board.py share all`. Until then the phone gets Talk and draw only.
-2. On the phone: Tailscale on, signed in as you. Set it as always-on VPN if you want alerts all day.
+2. On the phone: Tailscale on, signed in as you, and the T3 Code app installed and connected to your computers. Set Tailscale as always-on VPN if you want alerts all day.
 3. Copy `hq-board.apk` to the phone, open it, and allow "install unknown apps" for the app you opened it with.
 4. Open HQ. Say yes to notifications and to running in the background.
 
 Close the board for other devices again: `python scripts/hq_board.py share`. Close everything: `unshare`.
 
 ## Alerts
-- The phone asks the Mac mini every 15 minutes. Android may make it a bit later to save battery. One alert per decision, in one notification. It goes away when you have answered.
-- No push service is used, so nothing passes through Google or another company. The price: no alert while Tailscale is off or the Mac mini sleeps. The next check catches up.
-- The lock screen shows that a decision waits, not what it is about.
+You get one alert per wait, and it goes away when you have answered. Nothing else alerts you.
+
+| Alert | A tap opens |
+|---|---|
+| "Surface needs a password or sign-in", with the chat's title | that chat in the T3 Code app |
+| the same for an approval, an answer, or something only you can do | that chat in the T3 Code app |
+| "HQ needs your decision" | the board in this app |
+
+- It covers every chat on every computer that runs the keeper, not only the projects HQ knows. Questions between a chat and its helpers do not count: the chat answers those.
+- **A password is typed only in T3 Code's private card.** This app and the board show which computer and which chat, never the question, and have no field for it.
+- How fast: the phone asks every 15 minutes, and the other computers report a change within 5. So up to about 20 minutes, sometimes more when Android saves battery.
+- A computer that was silent for 3 hours is left out. It could not take an answer anyway.
+- No push service is used, so nothing passes through Google or another company. The price: no alert while Tailscale is off or the Mac mini sleeps. The next check catches up. Need it in seconds? Turn on alerts in the T3 Code app too. They go through T3's own relay, and you then hear some things twice.
+- The lock screen shows the computer and what it needs, not the chat.
 - To let it through at once: add **HQ** to the "always come through" list of your batching app. For Do Not Disturb: Settings, Modes, Do Not Disturb, Apps, add HQ.
-- If the T3 Code app alerts you too, you hear about the same question twice. Keep that one on for chats, or turn it off there.
+
+How it knows: `scripts/waiting.py` asks T3 Code on each computer with a key that can only read, lasts 2 minutes and is given back at once. The other computers report on the branch `waiting/<computer>` of your private brain repo, next to the keeper's status. If one stops looking for an hour, the keeper says so and the health check tells you once.
 
 ## How it stays private
 - It opens one address, over https, on your Tailscale network. No public page, no Funnel, no new account.

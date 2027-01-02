@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hq_watch
+import waiting
 
 CACHE_SECONDS = 8
 SENT_HOURS = 2  # HQ did nothing with an answer for this long: show the row again
@@ -42,11 +43,11 @@ def rows(value) -> list[dict]:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
-def cached(key: str, read):
+def cached(key: str, read, seconds: float = CACHE_SECONDS):
     """The last good value, read again when it is old. None means it could never be read."""
     with _lock:
         at, value = _cache.get(key, (0.0, None))
-        if time.monotonic() - at < CACHE_SECONDS and at:
+        if time.monotonic() - at < seconds and at:
             return value, True
     new = read()
     with _lock:
@@ -171,15 +172,28 @@ def board(now: float | None = None) -> dict:
     with ThreadPoolExecutor(4) as pool:
         for p, n in zip(active, pool.map(lambda p: running_chats(p, local, known), active)):
             cards[text(p.get("name"))]["running"] = n
-    return {"turns": turns(data, requests, questions, answered), "projects": list(cards.values()), "problems": problems,
+    chats, unsure = blocked()
+    return {"turns": turns(data, requests, questions, answered), "blocked": chats, "projects": list(cards.values()),
+            "problems": problems + unsure,
             "chat": chat(data)}
 
 
-def waiting() -> dict:
-    """Only the open decisions, for the alert on his phone. Not sure: T3 Code or a file could not be read."""
+def blocked() -> tuple[list[dict], list[str]]:
+    """Chats on any computer that wait for him. He answers in T3 Code, so each row only has the link there."""
+    found, _ = cached("chats that wait", waiting.everywhere, 60)
+    rows_, problems = found
+    return [{k: text(r.get(k)) for k in ("key", "computer", "needs", "title")}
+            | {"link": r["link"] if text(r.get("link")).startswith(waiting.APP) else ""} for r in rows(rows_)], problems
+
+
+def alerts() -> dict:
+    """What the phone may alert him about. Not sure: something could not be read, so a missing row may still be open."""
     data, requests, questions, problems = sources()
-    return {"sure": not problems, "turns": [{k: t[k] for k in ("key", "project", "text")}
-                                            for t in turns(data, requests, questions, sent(time.time()))]}
+    chats, unsure = blocked()
+    out = [{"key": t["key"], "title": "HQ needs your decision", "text": ": ".join(filter(None, [t["project"], t["text"]])), "link": ""}
+           for t in turns(data, requests, questions, sent(time.time()))]
+    out += [{"key": f"chat/{c['key']}", "title": f"{c['computer']} needs {c['needs']}", "text": c["title"], "link": c["link"]} for c in chats]
+    return {"sure": not problems and not unsure, "turns": out}
 
 
 def t3(*args: str, text_in: str | None = None) -> None:

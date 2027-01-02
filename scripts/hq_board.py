@@ -52,7 +52,7 @@ def port() -> int:
 def version() -> str:
     """Changes with the code, so `ensure` can replace an old server after an update."""
     here = Path(__file__).resolve().parent
-    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py", "talk.py", "board_share.py")] + sorted(PAGE.iterdir())
+    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py", "talk.py", "board_share.py", "waiting.py", "keeper.py")] + sorted(PAGE.iterdir())
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:12]
 
 
@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "not found"})
         if not self.has_token():
             return self.reply(403, {"error": "old page"})
-        read = {"/api/board": board_data.board, "/api/waiting": board_data.waiting, "/api/talk/projects": talk.projects}
+        read = {"/api/board": board_data.board, "/api/waiting": board_data.alerts, "/api/talk/projects": talk.projects}
         return self.reply(200, read[self.path]())
 
     def do_POST(self) -> None:

@@ -67,6 +67,30 @@ const body = Effect.fn(function* (_tick, self) {
 workflow("keeper", { version: 1, payload: Tick, concurrency: 1 }, body);
 workflow("keeper", { version: 2, payload: Tick, triggers: [every("30 minutes")], concurrency: 1 }, body);
 
+// HQ's phone alert must name a chat that waits on any computer, sooner than the keeper's 30 minutes.
+workflow(
+  "waiting",
+  { version: 1, payload: Tick, triggers: [every("5 minutes")], concurrency: 1 },
+  Effect.fn(function* () {
+    const result = yield* step(
+      "report",
+      { returns: Schema.String },
+      Effect.tryPromise({
+        try: () =>
+          new Promise<string>((done) => {
+            // A miss is not worth a stopped run: the next one is in 5 minutes, and the keeper reports a long gap.
+            execFile(python, [join(home, "mms-ai-stack", "scripts", "waiting.py"), "report"], { env, timeout: 170_000, windowsHide: true }, (error, out) =>
+              done(error ? "missed" : JSON.parse(out).result),
+            );
+          }),
+        catch: (error) => error as Error,
+      }),
+    );
+    if (result !== "told HQ") return yield* skip(result);
+    yield* title("Told HQ which chats wait");
+  }),
+);
+
 workflow(
   "keeper-alert",
   { version: 1, payload: Schema.Struct({ text: Schema.String }), asks: { alert: "HQ is silent" } },

@@ -13,7 +13,7 @@ version passes its own tests in a separate folder. A version that fails is put b
 Brain check: once a week, on the computer with the local model. Only counts go in the status.
 Pins: says when a skill or plugin that is not ours changed. It only notices, it stops nothing.
 Status: one small JSON file on the branch status/<computer> of the private brain repo. HQ reads it.
-Only that branch is ever force-pushed, because it holds nothing but the newest status.
+Only that branch and waiting/<computer> (see waiting.py) are ever force-pushed: they hold nothing but the newest state.
 
 This file does not import aistack at the top, so `rollback` works when an update broke it.
 """
@@ -352,15 +352,15 @@ def environment_id() -> str:
         return ""
 
 
-def fetch_statuses(repo: Path, fresh: bool = False) -> dict[str, dict]:
-    """The newest status of every computer, from the brain repo's status branches. Without a
+def fetch_statuses(repo: Path, fresh: bool = False, kind: str = "status") -> dict[str, dict]:
+    """The newest status (or kind="waiting", see waiting.py) of every computer, from the brain repo's branches. Without a
     connection these are the last ones seen. Pass fresh=True to get a Problem instead: old
     statuses must not make a working computer look silent."""
-    got = call(["git", "fetch", "--quiet", "--prune", "origin", "+refs/heads/status/*:refs/status/*"], cwd=repo)
+    got = call(["git", "fetch", "--quiet", "--prune", "origin", f"+refs/heads/{kind}/*:refs/{kind}/*"], cwd=repo)
     if fresh and got.returncode:
         raise Problem(f"cannot get the statuses: {got.stderr.strip()[:200]}")
     out = {}
-    for ref in git(repo, "for-each-ref", "--format=%(refname)", "refs/status", ok=False).splitlines():
+    for ref in git(repo, "for-each-ref", "--format=%(refname)", f"refs/{kind}", ok=False).splitlines():
         try:
             out[ref.rsplit("/", 1)[1]] = json.loads(git(repo, "show", f"{ref}:status.json"))
         except (Problem, ValueError):
@@ -455,16 +455,16 @@ def accept(name: str) -> str:
     return "accepted: " + ", ".join(done)
 
 
-def publish(repo: Path, name: str, status: dict) -> None:
+def publish(repo: Path, name: str, status: dict, kind: str = "status") -> None:
     """Put the status on its own branch as one commit without history."""
     who = {k: v for role in ("AUTHOR", "COMMITTER") for k, v in
            ((f"GIT_{role}_NAME", "keeper"), (f"GIT_{role}_EMAIL", "keeper@localhost"))}
     blob = git(repo, "hash-object", "-w", "--stdin", text_in=json.dumps(status, indent=1, sort_keys=True))
     tree = git(repo, "mktree", text_in=f"100644 blob {blob}\tstatus.json\n")
-    r = call(["git", "commit-tree", tree, "-m", f"status of {name}"], cwd=repo, env=who)
+    r = call(["git", "commit-tree", tree, "-m", f"{kind} of {name}"], cwd=repo, env=who)
     if r.returncode != 0:
         raise Problem("could not write the status")
-    git(repo, "push", "--quiet", "--force", "origin", f"{r.stdout.strip()}:refs/heads/status/{name}")
+    git(repo, "push", "--quiet", "--force", "origin", f"{r.stdout.strip()}:refs/heads/{kind}/{name}")
 
 
 def machine() -> tuple[str, list[str], Path]:
@@ -511,6 +511,12 @@ def hq_silent(statuses: dict, now: float) -> str:
     return f"HQ's computer ({hq['machine']}) has not reported for {hours:.0f} hours. Check that it is on and that T3 Code runs."
 
 
+def waiting_stale(now: float) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import waiting  # not at the top: it imports this file
+    return waiting.stale(now)
+
+
 def run(now: float | None = None) -> dict:
     now = now or time.time()
     name, roles, brain = machine()
@@ -531,6 +537,8 @@ def run(now: float | None = None) -> dict:
             status[key] = work()
         except Exception as exc:  # noqa: BLE001 - news for HQ, never a reason to alert anyone
             status[key] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    if "hq" not in roles and (why := waiting_stale(now)):
+        status["problems"]["waiting chats"] = why
     alert = ""
     try:
         statuses = fetch_statuses(brain, fresh=True)

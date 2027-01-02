@@ -151,9 +151,7 @@ class BoardDoorTests(test_hq_board.BoardCase):
 
     def test_the_phone_gets_only_what_an_alert_needs(self):
         code, text = self.ask("GET", "/api/waiting")
-        self.assertEqual((code, json.loads(text)), (200, {"sure": True, "turns": [
-            {"key": "question/run1/answer", "project": "The web shop", "text": "Use the blue design?"},
-            {"key": "request/1/Release it?", "project": "web shop", "text": "Release it?"}]}))
+        self.assertEqual((code, [sorted(t) for t in json.loads(text)["turns"]]), (200, [["key", "link", "text", "title"]] * 2))
 
     def test_the_phone_hears_when_t3_code_does_not_answer(self):
         (self.tmp / "questions.json").unlink()
