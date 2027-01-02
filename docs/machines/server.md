@@ -97,6 +97,7 @@ net-health status                    # check: ALL GOOD
 - **Stay awake:** `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`.
 - **Backup Wi-Fi:** `/etc/wpa_supplicant/wpa_supplicant-<card>.conf` (root only, mode 600) holds the Wi-Fi name and password. `disable_ht=1` is there because the old Broadcom card goes silent under load without it.
 - **NetworkManager must touch nothing:** `/etc/NetworkManager/conf.d/50-wifi-is-networkd.conf` says `unmanaged-devices=*`. A narrower line replaces Ubuntu's own list. Then NetworkManager takes Tailscale's and Docker's interfaces and wipes their addresses.
+- **Wake over the cable:** `/etc/netplan/60-wake.yaml` sets `wakeonlan: true` for the cable. Check: `sudo ethtool <card> | grep Wake-on` ends with `g`. To keep the server off on purpose, unplug its cable or remove `"mac"` first.
 - **Report key:** the Mac mini's key in `~/.ssh/authorized_keys` starts with `restrict,command="/usr/bin/python3 -I /usr/local/lib/net-health/report.py"`. It can read the check and the block lists, nothing else. The user is in the `pihole` group for that.
 
 ## 5. Runbook: something is down
@@ -115,7 +116,7 @@ net-health status                    # check: ALL GOOD
 | `backup_wifi` | `sudo systemctl restart wpa_supplicant@<card>` |
 
 4. **Web pages do not load on your devices and you need them now:** turn Tailscale off on that device.
-5. **After a power cut:** a server without a good battery stays off unless its BIOS turns it on again. Press the power button.
+5. **After a power cut:** if the BIOS has "restore on AC power loss", turn it on. This laptop's BIOS has no such setting, so the Mac mini sends a wake signal every 5 minutes while the server is away ("mac" in `~/hq/servers.json`). Still off after 10 minutes? Press the power button.
 6. **Undo the self-repair:** `sudo systemctl disable --now net-health.timer`.
 
 Test without an outage: give `NET_HEALTH_CONFIG` a copy of the config with its own `state_dir`, `log` and stand-in services. Before you take the real cable down, set a timed undo: `sudo systemd-run --on-active=120 ip link set <card> up`.

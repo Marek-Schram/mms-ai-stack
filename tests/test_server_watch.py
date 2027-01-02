@@ -54,6 +54,23 @@ class ServerWatchTests(unittest.TestCase):
         self.check()
         self.assertIn("is on, but its DNS", self.check()[0])
 
+    def test_it_wakes_a_server_that_is_off_even_before_the_internet_is_back(self):
+        (Path(os.environ["HQ_DIR"]) / "servers.json").write_text(json.dumps({"home server": {"ip": "192.0.2.1", "mac": "aa:bb:cc:dd:ee:ff"}}))
+        with mock.patch.object(watch, "wake") as wake:
+            self.ssh = True
+            self.check()
+            wake.assert_not_called()
+            self.ssh = self.net = False
+            self.check()
+            wake.assert_called_once_with("aa:bb:cc:dd:ee:ff")
+
+    def test_the_wake_signal(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("127.0.0.1", 0))
+            s.settimeout(3)
+            watch.wake("aa:bb:cc:dd:ee:ff", s.getsockname())
+            self.assertEqual(s.recv(200), b"\xff" * 6 + bytes.fromhex("aabbccddeeff") * 16)
+
     def report(self, **over):
         data = {"at": 1e9, "failed": [], "parts": {}} | over
         return mock.patch.object(watch.subprocess, "run", return_value=mock.Mock(stdout=json.dumps(data)))

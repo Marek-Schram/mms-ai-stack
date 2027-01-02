@@ -5,7 +5,8 @@
   server_watch.py ack     he was told: do not repeat these
 
 Reads ~/hq/servers.json: {"home server": "100.64.0.1"}, or {"ip": "100.64.0.1", "report": ["ssh", ...]}
-to also read the server's own check (server/net_health.py). Asks each address a real DNS question. Uses
+to also read the server's own check (server/net_health.py). With "mac": "aa:bb:cc:dd:ee:ff" it also sends
+the server a wake signal at each check while it is away, so it turns on again after a power cut. Asks each address a real DNS question. Uses
 addresses only, so it works when names do not. Down means 2 failed checks in a row. When this
 computer itself has no internet, the check counts nothing.
 """
@@ -55,6 +56,14 @@ def reachable(ip: str, port: int, wait: float = 3) -> bool:
         return False
 
 
+def wake(mac: str, to: tuple[str, int] = ("255.255.255.255", 9)) -> None:
+    """Wake-on-LAN, for a server on the same network. A server that is on ignores it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for _ in range(3):
+            s.sendto(b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16, to)
+
+
 def online() -> bool:
     return any(reachable(*place) for place in OUTSIDE)
 
@@ -79,16 +88,23 @@ def check(now: float | None = None) -> dict:
     old = hq_watch.load(path, {})
     new = {}
     for name, entry in hq_watch.load(base / "servers.json", {}).items():
-        ip, report = (entry["ip"], entry.get("report")) if isinstance(entry, dict) else (entry, None)
+        entry = entry if isinstance(entry, dict) else {"ip": entry}
+        ip, report = entry["ip"], entry.get("report")
         if dns_answers(ip):
             why = trouble(report, now) if report else ""
             if not why:
                 continue
             name += " (report)"  # its own alert, apart from a full outage
-        elif not online():
-            return {"alerts": []}
         else:
-            why = "is on, but its DNS does not answer" if reachable(ip, 22) else "is off or not reachable"
+            on = reachable(ip, 22)
+            if not on and entry.get("mac"):
+                try:
+                    wake(entry["mac"])  # before the internet check: after a power cut the router is slow
+                except OSError:
+                    pass
+            if not online():
+                return {"alerts": []}
+            why = "is on, but its DNS does not answer" if on else "is off or not reachable"
         was = old.get(name, {"since": now, "seen": 0, "told": False})
         since = time.strftime("%H:%M", time.localtime(was["since"]))
         new[name] = was | {"seen": was["seen"] + 1, "text": f"Your {name.removesuffix(' (report)')} {why} (since about {since})"}

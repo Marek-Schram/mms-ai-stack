@@ -32,4 +32,5 @@ AdGuard Home (free) answers DNS when the server is away. It blocks what Pi-hole 
 5. Tailscale admin page, DNS, Add nameserver, Custom: the Mac's Tailscale address, next to the server's.
 
 It listens only on the Tailscale address. It starts at boot, but that address exists only after you log in to the Mac, because Tailscale is an app there.
+After a power cut the Mac turns on by itself (`pmset -g` shows `autorestart 1`), but Tailscale, T3 Code and this DNS wait for a login. Automatic login fixes that. The price: anyone who can switch the Mac on gets in, so lock the screen right after.
 Undo: remove the nameserver in Tailscale first, then `sudo launchctl bootout system/local.adguardhome`.
