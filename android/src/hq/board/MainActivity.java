@@ -29,7 +29,7 @@ import android.widget.TextView;
 
 /** The HQ board, full screen. Only the board's own address opens here; other links go to their own app. */
 public final class MainActivity extends Activity {
-    static volatile boolean visible; // he can see the board now, not the "does not answer" screen
+    static volatile boolean visible; // he has the board open (or it is loading), not the "does not answer" screen
     private WebView web;
     private View offline;
     private TextView why;
@@ -80,6 +80,7 @@ public final class MainActivity extends Activity {
 
     private void load() {
         failed = loaded = false;
+        look();
         web.loadUrl(CheckJob.url(this) + "/");
     }
 
@@ -163,8 +164,8 @@ public final class MainActivity extends Activity {
     }
 
     private void look() {
-        visible = started && loaded;
-        if (visible) getSystemService(NotificationManager.class).cancelAll();
+        visible = started && !failed;
+        if (started && loaded) getSystemService(NotificationManager.class).cancelAll();
     }
 
     @Override
@@ -177,7 +178,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
-        if (visible) CheckJob.seen(this);
+        if (loaded) CheckJob.seen(this);
         started = false;
         look();
         super.onStop();
