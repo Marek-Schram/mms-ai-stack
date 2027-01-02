@@ -6,7 +6,7 @@
 
 The buttons reach an agent with full access, so: this computer only (127.0.0.1), the Host and Origin
 must be this page, and every read of data and every write needs the token of this run. The page is in
-board/, its data comes from board_data.py. HQ_BOARD_PORT changes the port.
+board/, its data comes from board_data.py. /talk is Talk and draw (talk.py). HQ_BOARD_PORT changes the port.
 """
 from __future__ import annotations
 
@@ -27,11 +27,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import board_data
 import hq_watch
+import talk
 
 PAGE = Path(__file__).resolve().parent.parent / "board"
-FILES = {"/board.css": "text/css", "/board.js": "text/javascript"}
+PAGES = {"/": "index.html", "/talk": "talk.html"}
+FILES = {"/board.css": "text/css", "/board.js": "text/javascript", "/talk.css": "text/css", "/talk.js": "text/javascript",
+         "/talk_audio.js": "text/javascript"}
 MAX_BODY = 20_000
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; "
+MAX_WORDS = 1_000_000  # a long talk, as text
+MAX_PART = 64_000_000  # one part of a recording
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data: blob:; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
@@ -42,7 +47,7 @@ def port() -> int:
 def version() -> str:
     """Changes with the code, so `ensure` can replace an old server after an update."""
     here = Path(__file__).resolve().parent
-    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py")] + sorted(PAGE.iterdir())
+    files = [here / n for n in ("hq_board.py", "board_data.py", "hq_watch.py", "talk.py")] + sorted(PAGE.iterdir())
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:12]
 
 
@@ -88,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         if (write or origin is not None) and origin not in {f"http://{h}" for h in self.server.hosts}:
             return "wrong origin"
         if self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
-            return "came from another site" if write or self.path != "/" else ""
+            return "came from another site" if write or self.path not in PAGES else ""
         return ""
 
     def has_token(self) -> bool:
@@ -97,8 +102,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if why := self.refusal(write=False):
             return self.reply(403, {"error": why})
-        if self.path == "/":
-            page = (PAGE / "index.html").read_text(encoding="utf-8").replace("{{TOKEN}}", self.server.token)
+        if self.path in PAGES:
+            page = (PAGE / PAGES[self.path]).read_text(encoding="utf-8").replace("{{TOKEN}}", self.server.token)
             return self.reply(200, page.encode(), "text/html")
         if self.path in FILES:
             return self.reply(200, (PAGE / self.path[1:]).read_bytes(), FILES[self.path])
@@ -115,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
         if why:
             return self.reply(403, {"error": why})
         size = self.headers.get("Content-Length", "")
+        if self.path.startswith("/api/talk/"):
+            return self.talk(self.path.split("/")[3:], int(size) if size.isdecimal() else MAX_PART + 1)
         if self.headers.get_content_type() != "application/json" or not size.isdecimal() or int(size) > MAX_BODY:
             return self.reply(400, {"error": "Not sent: too long or not JSON."})
         try:
@@ -130,6 +137,33 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, AttributeError):
             return self.reply(400, {"error": "Not sent: the page sent something odd. Reload it."})
         return self.reply(200, {"ok": True})
+
+
+    def talk(self, path: list[str], size: int) -> None:
+        """Talk and draw: start, one raw part of a file, then words and send as JSON."""
+        kind = self.headers.get_content_type()
+        try:
+            if kind == "application/octet-stream" and len(path) == 2 and size <= MAX_PART:
+                at, data = self.headers.get("X-At", ""), self.rfile.read(size)
+                if not at.isdecimal() or len(data) != size:
+                    raise ValueError
+                talk.keep(path[0], path[1], int(at), data)
+                return self.reply(200, {"ok": True})
+            if kind != "application/json" or size > MAX_WORDS:
+                raise ValueError
+            body = json.loads(self.rfile.read(size))
+            if path == ["start"]:
+                return self.reply(200, {"ok": True, "id": talk.start()})
+            if path[1:] == ["words"]:
+                return self.reply(200, {"ok": True, "words": talk.words(path[0], body["n"] + 0)})
+            if path[1:] == ["send"]:
+                sent = talk.send(path[0], body["project"], body["pictures"], body["ending"])
+                return self.reply(200, {"ok": True, "folder": str(sent)})
+            return self.reply(404, {"error": "not found"})
+        except board_data.Refused as exc:
+            return self.reply(409, {"error": str(exc)})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return self.reply(400, {"error": "Not saved: the page sent something odd."})
 
 
 def health(at: int) -> dict | None:

@@ -6,6 +6,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 |---|---|---|
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
 | Board | One page with your open decisions, then each project: what you asked and what happened. The buttons answer HQ. No AI | http://127.0.0.1:4747 on the Mac mini, `board/`, `scripts/hq_board.py`, `scripts/board_data.py` |
+| Talk and draw | Record your screen and voice, freeze the picture, draw on it. HQ gets the marked pictures with your words | http://127.0.0.1:4747/talk on the Mac mini, `board/talk.html`, `scripts/talk.py` |
 | Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours. With other news it may add one finished chat a day to learn from, and once a week per project an app map to check (GitHub projects only, judged by file names) | `workflows/hq.ts`, `scripts/hq_watch.py`, `scripts/hq_review.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
 | Swarm | Splits a big job. A part can wait for another part and then starts from its work. 2 builders at most per computer, 3 tries, then asks you. A script runs the tests on a fresh copy of the exact commit, so a builder cannot just say they passed. Work on another computer is marked "relayed, not proven". Ends with the review gate | `workflows/swarm.ts`, `scripts/proof.py` |
@@ -26,12 +27,22 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 - `servers.json`: `{"home server": {"ip": "its Tailscale address", "report": ["ssh", ...]}, "second": "address"}`, for the server watch and the DNS mirror. `report` is optional.
 - `phones.json`: each test phone, its id and the computer it is plugged into.
 - `projects.json` can also hold `"computers": {"zenbook": 72}`: hours a computer may be silent before you are told.
+- `recordings/`: what you recorded with Talk and draw.
 - `state/`: what the watcher saw last, and what you answered on the board.
 
 ## The board
 - It starts by itself: the `board` workflow in `workflows/hq.ts` looks every 5 minutes and starts it when it is not there, also after a restart or an update. No system startup item. T3 Code must be open.
 - The buttons reach an agent with full access. So it listens on this computer only, takes writes only from its own page, and needs a secret that changes with every start.
 - An answer waits 5 seconds, so you can undo it. Start it by hand: `~/.venvs/aistack/bin/python ~/mms-ai-stack/scripts/hq_board.py ensure`.
+
+## Talk and draw
+- Use Chrome, Edge or Brave: a small window stays on top with the Freeze button. In Firefox and Safari you go back to the page to freeze. The T3 Code browser cannot share a screen.
+- The F key freezes only after you click the small window or the page. A web page cannot hear keys while you are in another app.
+- Pick one window or tab. With the whole screen, the page itself shows up in your pictures.
+- Everything stays in `~/hq/recordings/<date>/`: the video, each marked picture, each piece of voice and the message that was sent. Nothing deletes it. The video takes about 11 MB a minute, and recording stops saving when under 3 GB is free. "Leave out" keeps a picture out of the message, not off the disk.
+- The Handy app on the Mac writes the words, with the speech model you picked there. No sound leaves the computer. Without Handy the voice is kept, and HQ gets its path.
+- HQ gets every message. Picking a project tells HQ what it is about.
+- Other computers cannot open the page, because the board listens on the Mac mini only. To record on the Zenbook or the Surface, the board would have to open to your Tailscale network with https (`tailscale serve`), because browsers share a screen only on https or this computer, and the board would have to accept that address. That is not done: it needs your yes.
 
 ## How the keeper stays safe
 - **Brain:** edits are saved 2 minutes after the last change, joined with GitHub and sent. The same lines changed on two computers: nothing is merged, both versions stay, and you are told. New lines in the inbox and the decision log are kept from both sides.
