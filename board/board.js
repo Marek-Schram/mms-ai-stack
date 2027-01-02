@@ -175,7 +175,14 @@ async function refresh() {
   }
 }
 setInterval(() => document.hidden || refresh(), REFRESH_MS);
-document.addEventListener("visibilitychange", () => document.hidden || refresh());
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return refresh();
+  if (!matchMedia("(pointer: coarse)").matches) return;
+  for (const turn of data?.turns ?? []) { // a phone may freeze the page in his pocket: send now, not after the undo time
+    const pending = rows.get(turn.key)?.pending;
+    if (pending && !pending.sending) { clearTimeout(pending.timer); send(turn, pending.choice); }
+  }
+});
 
 // ---- Tell HQ
 const words = $("words");
@@ -204,4 +211,5 @@ $("tell").addEventListener("submit", async (e) => {
   }
   button.disabled = false;
 });
+$("talk").hidden = !navigator.mediaDevices?.getDisplayMedia; // phones cannot record a screen
 refresh();

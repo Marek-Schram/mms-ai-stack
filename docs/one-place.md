@@ -7,6 +7,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 | HQ | Knows each project, sends work, keeps it going, gives you one line per project | `skills/hq`, private data in `~/hq` |
 | Board | One page with your open decisions, then each project: what you asked and what happened. The buttons answer HQ. No AI | http://127.0.0.1:4747 on the Mac mini, `board/`, `scripts/hq_board.py`, `scripts/board_data.py` |
 | Talk and draw | Record your screen and voice, freeze the picture, draw on it. HQ gets the marked pictures with your words | http://127.0.0.1:4747/talk on the Mac mini, `board/talk.html`, `scripts/talk.py` |
+| Phone app | The board on your Android phone, and an alert only when a decision waits | `android/`, `docs/phone-app.md` |
 | Watcher | Looks for changes every 30 minutes with a plain script. Wakes HQ only if something changed, or if an active project was quiet for 3 hours. With other news it may add one finished chat a day to learn from, and once a week per project an app map to check (GitHub projects only, judged by file names) | `workflows/hq.ts`, `scripts/hq_watch.py`, `scripts/hq_review.py` |
 | Needs you | The only alerts: a decision, a blocker, a finished project | `needs-you` in `workflows/hq.ts` |
 | Swarm | Splits a big job. A part can wait for another part and then starts from its work. 2 builders at most per computer, 3 tries, then asks you. A script runs the tests on a fresh copy of the exact commit, so a builder cannot just say they passed. Work on another computer is marked "relayed, not proven". Ends with the review gate | `workflows/swarm.ts`, `scripts/proof.py` |
@@ -32,7 +33,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 
 ## The board
 - It starts by itself: the `board` workflow in `workflows/hq.ts` looks every 5 minutes and starts it when it is not there, also after a restart or an update. No system startup item. T3 Code must be open.
-- The buttons reach an agent with full access. So it listens on this computer only (Talk and draw can also be opened to your own Tailscale computers, see below), takes writes only from its own page, and needs a secret that changes with every start.
+- The buttons reach an agent with full access. So it listens on this computer only (it can also be opened to your own Tailscale devices, see below and `docs/phone-app.md`), takes writes only from its own page, and needs a secret that changes with every start.
 - An answer waits 5 seconds, so you can undo it. Start it by hand: `~/.venvs/aistack/bin/python ~/mms-ai-stack/scripts/hq_board.py ensure`.
 
 ## Talk and draw
@@ -44,7 +45,7 @@ You talk to one T3 Code chat, HQ. It runs on the Mac mini. Agents do the work on
 - HQ gets every message. Picking a project tells HQ what it is about.
 - **Other computers:** open the address that `python scripts/hq_board.py share` prints, in Chrome, Edge or Brave, with Tailscale on. It is private to your Tailscale network. The home network and the internet cannot reach it.
 - `share` uses `tailscale serve` for https and keeps the address and your Tailscale user in `~/hq/board.json`. The board lets in that one user only, and still asks for the page's own address and its token. It refuses other users, shared or tagged computers, and Funnel. `share` itself stops if Funnel is on.
-- Your other computers get Talk and draw only. The rest of the board opens on the Mac mini only. Recordings are kept on the Mac mini.
+- Your other computers get Talk and draw only, until you run `share all`: then your own Tailscale user gets the whole board. Recordings are kept on the Mac mini.
 - `python scripts/hq_board.py unshare` closes it. Tailscale keeps the setting after a restart.
 
 ## How the keeper stays safe

@@ -175,6 +175,13 @@ def board(now: float | None = None) -> dict:
             "chat": chat(data)}
 
 
+def waiting() -> dict:
+    """Only the open decisions, for the alert on his phone. Not sure: T3 Code or a file could not be read."""
+    data, requests, questions, problems = sources()
+    return {"sure": not problems, "turns": [{k: t[k] for k in ("key", "project", "text")}
+                                            for t in turns(data, requests, questions, sent(time.time()))]}
+
+
 def t3(*args: str, text_in: str | None = None) -> None:
     try:
         r = subprocess.run(["t3", *args], input=text_in, capture_output=True, text=True, timeout=45)
